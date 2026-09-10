@@ -1,4 +1,6 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
+using System.Reflection;
 using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Logging;
@@ -22,7 +24,7 @@ namespace LostScrollsII
     {
         public const string PluginGuid = "com.lostscrollsii";
         public const string PluginName = "Lost Scrolls II";
-        public const string PluginVersion = "0.11.0";
+        public const string PluginVersion = "0.12.0";
 
         public static Plugin Instance { get; private set; }
         public static ManualLogSource Log { get; private set; }
@@ -690,7 +692,7 @@ namespace LostScrollsII
                 "How high a player must rank on the duel OR party ladder to answer elite postings. This is the second, non-Valcoin reason to compete: rank buys ACCESS here, where the coin roll only changes a chance. 0 disables the gate (anyone may take them).");
 
             _harmony = new Harmony(PluginGuid);
-            _harmony.PatchAll();
+            ApplyPatches(_harmony);
 
             // Soft dependency: let Follow-stance companions come along through
             // InterServerPortal's network and inter-server portals, neither of
@@ -1239,5 +1241,38 @@ namespace LostScrollsII
 
             return closest;
         }
+
+        // Harmony's own PatchAll() walks the assembly's patch classes and lets the
+        // FIRST failure escape, abandoning every class it had not reached yet. A
+        // single stale patch target therefore takes the whole mod offline rather
+        // than the one feature that depends on it — which is exactly what happened
+        // on the Valheim 1.0 update, where ItemData.GetTooltip gained an argument
+        // and PatchAll threw before anything else was applied.
+        //
+        // Patch class by class instead, so a target the game has moved or renamed
+        // costs only its own feature and says so in the log. Nothing here silences
+        // a genuine bug: every failure is logged as an error with the class name.
+        private static void ApplyPatches(Harmony harmony)
+        {
+            var failures = 0;
+            foreach (var type in Assembly.GetExecutingAssembly().GetTypes())
+            {
+                try
+                {
+                    harmony.CreateClassProcessor(type).Patch();
+                }
+                catch (Exception ex)
+                {
+                    failures++;
+                    Log.LogError($"[patch] {type.FullName} failed to apply — the feature it " +
+                                 $"backs is disabled, the rest of the mod is unaffected: {ex.Message}");
+                }
+            }
+
+            if (failures > 0)
+                Log.LogWarning($"[patch] {failures} patch class(es) did not apply. This usually means a " +
+                               "game update changed the method they hook.");
+        }
+
     }
 }

@@ -6,14 +6,13 @@
     <Nullable>disable</Nullable>
     <AssemblyName>LostScrollsII</AssemblyName>
     <RootNamespace>LostScrollsII</RootNamespace>
-    <Version>0.11.0</Version>
+    <Version>0.12.0</Version>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     <NoWarn>CS0436;NU1701</NoWarn>
     <!-- Override on other machines: dotnet build -p:VALHEIM_INSTALL="D:\Games\Valheim" -->
     <VALHEIM_INSTALL Condition=" '$(VALHEIM_INSTALL)' == '' ">C:\Program Files (x86)\Steam\steamapps\common\Valheim</VALHEIM_INSTALL>
     <ManagedDir>$(VALHEIM_INSTALL)\valheim_Data\Managed</ManagedDir>
-    <BepInExDir>$(VALHEIM_INSTALL)\BepInEx</BepInExDir>
     <!-- Override on other machines: dotnet build -p:VALHEIM_DEDICATED_SERVER_DIR="..." -->
     <VALHEIM_DEDICATED_SERVER_DIR Condition=" '$(VALHEIM_DEDICATED_SERVER_DIR)' == '' ">C:\Program Files (x86)\Steam\steamapps\common\Valheim dedicated server</VALHEIM_DEDICATED_SERVER_DIR>
     <DedicatedServerInstallDir>$(VALHEIM_DEDICATED_SERVER_DIR)\BepInEx\plugins\TaegukGaming-Lost_Scrolls_II</DedicatedServerInstallDir>
@@ -27,6 +26,20 @@
          across profiles made it impossible to tell which build was under test. -->
     <GALE_TEST_PROFILE_DIR Condition=" '$(GALE_TEST_PROFILE_DIR)' == '' ">C:\Users\yesu0725\AppData\Roaming\com.kesomannen.gale\valheim\profiles\HB Test</GALE_TEST_PROFILE_DIR>
     <GaleTestInstallDir>$(GALE_TEST_PROFILE_DIR)\BepInEx\plugins\TaegukGaming-Lost_Scrolls_II</GaleTestInstallDir>
+    <!-- BepInEx is NOT part of the game install any more: the Valheim 1.0 update wiped
+         `<game>\BepInEx`, and the mod managers keep their own copy per profile. Resolve the
+         first root that actually has the core assemblies, so a build survives the next wipe.
+         Override on other machines: dotnet build -p:BEPINEX_DIR="..." -->
+    <BEPINEX_DIR Condition=" '$(BEPINEX_DIR)' == '' AND Exists('$(VALHEIM_INSTALL)\BepInEx\core\BepInEx.dll') ">$(VALHEIM_INSTALL)\BepInEx</BEPINEX_DIR>
+    <BEPINEX_DIR Condition=" '$(BEPINEX_DIR)' == '' AND Exists('$(GALE_TEST_PROFILE_DIR)\BepInEx\core\BepInEx.dll') ">$(GALE_TEST_PROFILE_DIR)\BepInEx</BEPINEX_DIR>
+    <BEPINEX_DIR Condition=" '$(BEPINEX_DIR)' == '' AND Exists('$(VALHEIM_DEDICATED_SERVER_DIR)\BepInEx\core\BepInEx.dll') ">$(VALHEIM_DEDICATED_SERVER_DIR)\BepInEx</BEPINEX_DIR>
+    <BepInExDir>$(BEPINEX_DIR)</BepInExDir>
+    <!-- ValheimServerGuide.dll (soft dependency, build-time reference only). Same story:
+         the copy that used to sit in the game install is gone, so prefer the sibling
+         project's own build output, then the test profile's installed copy. -->
+    <SERVERGUIDE_DLL Condition=" '$(SERVERGUIDE_DLL)' == '' AND Exists('$(BepInExDir)\plugins\ValheimServerGuide\ValheimServerGuide.dll') ">$(BepInExDir)\plugins\ValheimServerGuide\ValheimServerGuide.dll</SERVERGUIDE_DLL>
+    <SERVERGUIDE_DLL Condition=" '$(SERVERGUIDE_DLL)' == '' AND Exists('$(MSBuildProjectDirectory)\..\..\Valheim ServerGuide\src\bin\Release\ValheimServerGuide.dll') ">$(MSBuildProjectDirectory)\..\..\Valheim ServerGuide\src\bin\Release\ValheimServerGuide.dll</SERVERGUIDE_DLL>
+    <SERVERGUIDE_DLL Condition=" '$(SERVERGUIDE_DLL)' == '' ">$(GALE_TEST_PROFILE_DIR)\BepInEx\plugins\TaegukGaming-ValheimServerGuide\ValheimServerGuide.dll</SERVERGUIDE_DLL>
   </PropertyGroup>
 
   <ItemGroup>
@@ -111,15 +124,23 @@
          Build requires ValheimServerGuide to have been built/deployed at least once;
          not copied locally since it's its own separate plugin. -->
     <Reference Include="ValheimServerGuide">
-      <HintPath>$(BepInExDir)\plugins\ValheimServerGuide\ValheimServerGuide.dll</HintPath>
+      <HintPath>$(SERVERGUIDE_DLL)</HintPath>
       <Private>false</Private>
     </Reference>
   </ItemGroup>
 
 
 
+  <!-- Gale (and r2modman) install a mod by HARD-LINKING one cached copy into every profile
+       that uses it, so all those paths share a single inode. MSBuild's Copy overwrites a
+       destination in place, which writes THROUGH the link: deploying a dev build to the test
+       profile silently replaced the published DLL in the download cache and in every other
+       profile - including live ones - with no sign that anything had happened. Deleting the
+       destination first breaks it out of the link group, so a deploy only touches its own
+       target. Every Copy into a mod-manager-managed folder must be preceded by this. -->
   <Target Name="DeployToDedicatedServer" AfterTargets="Build" Condition="Exists('$(VALHEIM_DEDICATED_SERVER_DIR)')">
     <MakeDir Directories="$(DedicatedServerInstallDir)" />
+    <Delete Files="$(DedicatedServerInstallDir)\LostScrollsII.dll" />
     <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(DedicatedServerInstallDir)" />
     <Message Text="Deployed LostScrollsII to $(DedicatedServerInstallDir)" Importance="high" />
   </Target>
@@ -127,6 +148,7 @@
 
   <Target Name="DeployToGaleTest" AfterTargets="Build" Condition="Exists('$(GALE_TEST_PROFILE_DIR)')">
     <MakeDir Directories="$(GaleTestInstallDir)" />
+    <Delete Files="$(GaleTestInstallDir)\LostScrollsII.dll" />
     <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(GaleTestInstallDir)" />
     <Message Text="Deployed LostScrollsII to $(GaleTestInstallDir)" Importance="high" />
   </Target>

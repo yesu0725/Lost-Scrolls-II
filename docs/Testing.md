@@ -1952,6 +1952,48 @@ that clears the flag on a repeating tick therefore makes an ally bark per hit.
       resets on a deliberate stance change).
 - [x] With several companions out, a fight is not a wall of overlapping shouts.
 
+## 33. Valheim 1.0 compatibility  ✅ PASSED
+
+The mod did not load at all on 1.0.7 — one stale Harmony target aborted
+`PatchAll` and took every other patch with it. Patching is now per-class, so this
+pass is as much about confirming the **failure mode** is gone as the features.
+
+**Read the log first.** `BepInEx/LogOutput.log` should show
+`Loading [Lost Scrolls II ...]` with **no** `Undefined target method`,
+`AmbiguousMatchException` or `MissingMethodException`, and **no** `[patch] ... failed
+to apply` lines. A `[patch]` error names exactly which feature is dead — if one
+appears, that is the whole finding.
+
+- [x] The mod loads and the plugin's own startup logging appears.
+- [x] `de_ladder` runs in the console (this is `Terminal.ConsoleCommand`, whose
+      constructor gained an argument; a stale build threw
+      `MissingMethodException` inside `Terminal.InitTerminal` and killed **every**
+      mod's console commands, not just ours).
+- [x] The three panels open: `F6` rankings, `F7` tournaments, `F8` bounty board.
+
+Then the specific things 1.0 moved:
+
+- [x] **Communion totem tooltip** (`GetTooltip`, the patch that broke everything):
+      seal a companion and hover the totem — name is "Communion Totem", and the
+      stat block with its name/level/XP is appended below the description.
+- [x] **Totems survive a relog** (`LoadFromZDO` merged, `Inventory.AddItem` gained
+      an argument): re-run §28 in full, **with two sealed totems in one pack** —
+      the dangerous half is the stack cap, and one totem will never show it.
+- [x] **Smelter chore** (`Smelter.QueueOre` gained `cheated`): a Fire Mage feeds
+      ore and coal, bars come out, and the bars are **not** flagged as cheated
+      (check the character has not been marked cheated — `cheated: false` is the
+      whole point of the argument).
+- [x] **Brewing chore** (`Fermenter.IsItemAllowed` no longer takes a string): a
+      Support Mage loads a fermenter from a chest and taps the result.
+- [x] **The Cultivator field marker** (`ItemStand.GetAttachedItem` returns a hash
+      now, not a name): put a Cultivator on an item stand and confirm the stand is
+      still recognised as a field anchor — assign a farmer there, relog, and
+      confirm the chore **restores onto that stand**. This is the one change of
+      kind rather than degree, so it is the most likely to be subtly wrong.
+- [x] **ServerGuide item rewards** (`Inventory.AddItem` made `cheated` required):
+      claim any guidance reward that grants an item. Needs the rebuilt
+      ServerGuide — the published 0.15.0 throws here on 1.0.
+
 ## Highest-risk items to watch
 
 - **Duel mode cross-client engagement** (#9) — the reworked `DE_Duel` ZDO flag must replicate so two different players' duelists actually pair up; confirm they seek each other (needs two players). Non-lethal now rides on the confirmed `Character.Damage` prefix, so that specific error risk is gone.
@@ -1972,6 +2014,12 @@ that clears the flag on a repeating tick therefore makes an ally bark per hit.
 - ~~**Inter-server crossing is a seal, not a teleport** (#30)~~ — **verified 2026-08-31.** Two rules survive it: a totem must never be dropped on the ground in the world you are leaving, and our hooks run as Harmony **prefixes** on the host mod's commit path, so a throw there cancels the whole world switch — every hook is wrapped and must stay wrapped.
 - ~~**Rest healing is read on one client only** (#31)~~ — **verified 2026-08-31.** Still true by design: an ally at someone else's fire with its owner far away is not healed.
 - **Never write `SetAlerted` on a repeating tick** (#32) — fix verified 2026-08-31, but the rule is permanent: it is edge-triggered and spawns `m_alertedEffects` on each false→true flip, while vanilla re-asserts `true` on every hit. Any future "make the ally stand down" code must go through `DvergrCompanion.StandDown()`, never touch the flag directly.
+- **A patch that fails now fails alone** (#33) — the per-class patching means a broken hook is
+  silent in-game and loud in the log. After any game update, read `LogOutput.log` for `[patch]`
+  errors **before** concluding a feature works; "no crash" no longer means "all patches applied".
+- **Gale hard-links a mod across profiles** (#33) — the deploy targets now `<Delete>` before
+  copying. Any hand-copy of a DLL into a Gale profile must do the same (`rm` then copy), or it
+  writes through the shared inode into the download cache and every other profile.
 - **Valcoin availability is a server fact** (#25) — a client without the donations mod must not be told Valcoin wagers are unavailable on a server that has it.
 - **Dead Raiser sealing must never eat a companion** (#24) — the totem is the companion. Confirm the full-inventory drop path and that no failure mode consumes the wisp without producing a totem.
 - **Discord de-dup** (#21c) — each duel/party/#1/champion event should post exactly one webhook message; watch for doubles on cross-client resolution.

@@ -149,6 +149,17 @@ namespace LostScrollsII.Companions
         // assigned toggle the chore off. In-memory only, like the assignment itself.
         private static readonly Dictionary<GameObject, ChoreAI> s_claims = new Dictionary<GameObject, ChoreAI>();
 
+        // Valheim 1.0 changed ItemStand.GetAttachedItem() from the prefab NAME to the
+        // prefab's stable hash (the ZDO stores s_item as an int and ObjectDB looks the
+        // prefab up by that hash), so the marker is matched by hash now.
+        private static readonly int s_cultivatorHash = "Cultivator".GetStableHashCode();
+
+        // Is this stand holding the Cultivator that marks a field?
+        private static bool IsCultivatorStand(ItemStand stand)
+        {
+            return stand != null && stand.HaveAttachment() && stand.GetAttachedItem() == s_cultivatorHash;
+        }
+
         // The worker assigned at exactly this object, or null if unclaimed.
         // Prunes the entry if the claimant was destroyed or has since unassigned.
         public static ChoreAI ClaimantOf(GameObject anchor)
@@ -178,7 +189,7 @@ namespace LostScrollsII.Companions
             if (go.GetComponentInParent<Plant>() != null) return ChoreKind.Farm;
 
             var stand = go.GetComponentInParent<ItemStand>();
-            if (stand != null && stand.HaveAttachment() && stand.GetAttachedItem() == "Cultivator") return ChoreKind.Farm;
+            if (IsCultivatorStand(stand)) return ChoreKind.Farm;
 
             // A chest posts a Rogue to clear the ground around it. Structural test
             // only: the Obliterator, a gravestone and a ship's hold are Containers
@@ -605,7 +616,7 @@ namespace LostScrollsII.Companions
                         // Prefer the Cultivator item-stand (the stable field marker),
                         // then a crop, then a sapling — whichever anchored this field.
                         var stand = hit.GetComponentInParent<ItemStand>();
-                        if (stand != null && stand.HaveAttachment() && stand.GetAttachedItem() == "Cultivator") return stand.gameObject;
+                        if (IsCultivatorStand(stand)) return stand.gameObject;
                         var p = hit.GetComponentInParent<Pickable>(); if (p != null) return p.gameObject;
                         var pl = hit.GetComponentInParent<Plant>(); if (pl != null) return pl.gameObject;
                         break;
@@ -1156,7 +1167,7 @@ namespace LostScrollsII.Companions
                         {
                             OpenChest(container);
                             FaceToward(station.transform.position);
-                            station.QueueOre(prefabName);
+                            station.QueueOre(prefabName, false);
                             PlayEffects(station.m_oreAddedEffects, station.transform);
                             needsOre = false;
                             oreMissing = false;
@@ -2080,7 +2091,7 @@ namespace LostScrollsII.Companions
             foreach (var item in new List<ItemDrop.ItemData>(chest.GetAllItems()))
             {
                 var name = item.m_dropPrefab != null ? item.m_dropPrefab.name : null;
-                if (name == null || !fermenter.IsItemAllowed(name)) continue;
+                if (name == null || !fermenter.IsItemAllowed(item)) continue;
 
                 // Mirror the smelter pattern: stage the item in the companion's
                 // own inventory, then hand it to the station's add method. The

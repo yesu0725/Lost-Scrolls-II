@@ -45,7 +45,7 @@ Folder: `Thunderstore files/Lost Scrolls II/`
 
 | File | Purpose |
 |---|---|
-| `manifest.json` | name `Lost_Scrolls_II`, version `0.10.0` |
+| `manifest.json` | name `Lost_Scrolls_II`, version `0.12.0` |
 | `icon.png` | 256×256 RGBA PNG (author-supplied) |
 | `README.md` | Thunderstore listing copy |
 | `CHANGELOG.md` | per-release notes |
@@ -94,7 +94,65 @@ the base package stays gameplay-only exactly as it always was.
 - The story content is no longer versioned alongside a package. `guidance/` is the
   distribution point now; keep it in step with the ServerGuide `examples/` source of truth.
 
-## 0.11.0 — release notes and upload order  *(current)*
+## 0.12.0 — release notes and upload order  *(current)*
+
+Cut **2026-09-10**. A **compatibility release for Valheim 1.0.7** (network version 39), and
+nothing else — there is no gameplay change in it. Verified in a live session before the cut
+([Testing.md](Testing.md) §33 passed).
+
+**Why it exists:** on Valheim 1.0 the mod **did not load at all**. `ItemData.GetTooltip`
+gained an argument, the companion-totem tooltip patch stopped resolving, and
+`Harmony.PatchAll()` lets the first failure escape — abandoning every patch class behind
+it. A cosmetic tooltip disabled recruiting, chores, duels, rankings, tournaments, bounties
+and totems. The old build also broke **every mod's console commands** on any server it was
+installed on, via a second 1.0 change (`Terminal.ConsoleCommand`'s constructor).
+
+**What changed since 0.11.0** (all in the base mod, none of it player-visible except that
+the mod runs):
+
+- **Patches apply one class at a time** (`Plugin.ApplyPatches`). A hook the game moves now
+  costs only its own feature and logs `[patch] <class> failed to apply`. This is the part
+  worth keeping — the next game update will move something too.
+- **Eight 1.0 signature updates** — `ItemData.GetTooltip`, `ItemDrop.LoadFromZDO` (two
+  overloads merged into one), `Inventory.AddItem` (private stacking overload),
+  `Inventory.Load` (now two identical overloads, so an untyped patch is ambiguous),
+  `Smelter.QueueOre`, `Fermenter.IsItemAllowed`, `ItemStand.GetAttachedItem` (returns a
+  prefab hash now, not a name — the Cultivator field marker), and
+  `Terminal.ConsoleCommand`'s constructor.
+- **Build paths** — the 1.0 update deleted `<game>\BepInEx`, which the csproj referenced;
+  it now falls back through game install → Gale test profile → dedicated server.
+
+> **New standing rule:** after any Valheim update, read `LogOutput.log` for `[patch]`
+> errors **before** concluding a feature works. With per-class patching, a broken hook is
+> silent in-game and loud in the log — "no crash" no longer means "all patches applied".
+
+**Version numbering:** `0.12.0`, not `0.11.1`. A game-compatibility break that every player
+must take is a minor bump, and the package README says plainly that this build **requires
+Valheim 1.0.7** and that anyone still on an older game should stay on 0.11.0.
+
+**No ServerGuide release from here.** It is a separate project with its own cadence and the
+owner cut **0.16.0** there (commit `826c33a`) carrying the same class of fix —
+`Inventory.AddItem` made `cheated` a required argument, so guidance **item rewards throw on
+Valheim 1.0** below that. ServerGuide is not a dependency of this package, but the package
+CHANGELOG and README both name **0.16.0+** as the floor for anyone running it.
+
+**No guidance change** — `guidance/` is untouched, so nothing to re-sync or push there.
+
+**Built zip:**
+
+- `Thunderstore files/Lost_Scrolls_II_0.12.0.zip` (278 KB) — verified to hold
+  `manifest.json`, `icon.png`, `README.md` and a `0.12.0.0` DLL at the **root**
+
+**Upload:** Lost Scrolls II 0.12.0. Nothing else — ServerGuide 0.16.0 goes up from its own
+project if it has not already.
+
+> **Deploy hazard fixed in this cut** — Gale installs a mod by **hard-linking** one cached
+> copy into every profile that uses it, so MSBuild's `Copy` (which overwrites in place)
+> wrote a dev build straight into the download cache *and every other profile, including
+> live ones*, silently. Every deploy `Copy` is now preceded by a `<Delete>`; any hand-copy
+> into a mod-manager profile must do the same (`rm`, then copy).
+
+## 0.11.0 — release notes and upload order
 
 Cut **2026-09-05**. A chore-system release. **Everything in it was verified in a live
 session before the cut** ([Testing.md](Testing.md) §8g–§8p all passed), across roughly a
@@ -157,7 +215,9 @@ folder is the source of truth, so never edit the GitHub Wiki directly.
 
 > Five of the fourteen wiki pages showed as differing on a plain `diff` and were
 > **identical in content** — the backing repo stores CRLF and `wiki/` stores LF.
-> Compare with `diff <(tr -d '' < a) <(tr -d '' < b)` before assuming a page is
+> Compare with `diff <(tr -d '
+' < a) <(tr -d '
+' < b)` before assuming a page is
 > stale, and write CRLF back so the pushed diff stays readable.
 
 ## 0.10.0 — release notes and upload order
@@ -337,13 +397,13 @@ Copy-Item "E:\Valheim Modding\Dvergr Expanded\src\bin\Release\LostScrollsII.dll"
           "$ls\Lost Scrolls II\LostScrollsII.dll" -Force
 
 # Base mod — the only package now (the Quest pack is discontinued)
-Compress-Archive -Path "$ls\Lost Scrolls II\*"    -DestinationPath "$ls\Lost_Scrolls_II_0.11.0.zip"      -Force
+Compress-Archive -Path "$ls\Lost Scrolls II\*"    -DestinationPath "$ls\Lost_Scrolls_II_0.12.0.zip"      -Force
 # ServerGuide (only when its DLL changed — see the caution below)
 Compress-Archive -Path "$sg\ValheimServerGuide\*" -DestinationPath "$sg\ValheimServerGuide_0.15.0.zip"   -Force
 ```
 
 Produced zips (gitignored):
-- `Thunderstore files/Lost_Scrolls_II_0.11.0.zip`
+- `Thunderstore files/Lost_Scrolls_II_0.12.0.zip`
 - `../Valheim ServerGuide/Thunderstore files/ValheimServerGuide_0.15.0.zip` *(that project
   tracks its zips in git, unlike this one — cut it from there, not here)*
 

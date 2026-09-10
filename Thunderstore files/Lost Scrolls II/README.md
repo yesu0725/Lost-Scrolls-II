@@ -24,6 +24,9 @@ A spiritual sequel to the deprecated mod **Lost Scrolls** (TaegukGaming), rebuil
 
 ## Setup
 
+> **Valheim 1.0 required.** 0.12.0 is built against Valheim **1.0.7** and will not load on
+> an older game version. If you are still on a pre-1.0 build, stay on **0.11.0**.
+
 1. Install via your mod manager (Gale (recommended) / r2modman / Thunderstore Mod Manager). BepInEx is pulled in automatically.
 2. Launch Valheim and load a world.
 3. Fight a Dvergr down to low health *without killing it*, then **hold your Block button** with the crosshair on it to channel the Communion Rite (you can keep blocking/dodging). Hold it through the struggle and it's now your ally.
@@ -62,5 +65,5 @@ This mod is **free to use as is**. Voluntary support is appreciated.
 
 ---
 
-**Version:** 0.11.0
+**Version:** 0.12.0
 **Source / issues / wiki:** https://github.com/yesu0725/Lost-Scrolls-II

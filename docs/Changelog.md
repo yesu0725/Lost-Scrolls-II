@@ -7,6 +7,102 @@ marked passed** — assume "unverified in a live session" otherwise.
 
 ---
 
+## Valheim 1.0 compatibility — released 0.12.0 (2026-09-09)  ✅ VERIFIED
+
+Valheim 1.0.7 (network version 39) shipped, and the mod did not load. The log told
+the whole story in one line: `ArgumentException: Undefined target method for patch
+method ... CompanionTotemTooltipPatch::Postfix`.
+
+**One stale patch target took the entire mod offline.** `Harmony.PatchAll()` walks
+the assembly's patch classes and lets the *first* failure escape, abandoning every
+class it had not reached yet. `ItemData.GetTooltip` gained a trailing argument in
+1.0, our type array no longer resolved, and the throw propagated out of
+`Plugin.Awake` before a single other patch was applied — so a cosmetic tooltip
+addition disabled recruiting, chores, duels, bounties and all the rest.
+
+Patching is now **class by class** (`Plugin.ApplyPatches`, using
+`Harmony.CreateClassProcessor`), each in its own try/catch. A target the game has
+moved costs only the feature that hooks it, and says so in the log with the class
+name. This is the durable half of the fix: the next update will move something too.
+
+### What 1.0 actually changed
+
+Four compile breaks and four Harmony-target breaks, all in the same direction —
+methods gaining arguments:
+
+| Signature | Change | Where |
+|---|---|---|
+| `ItemData.GetTooltip(ItemData,int,bool,float,int)` | gained a trailing `bool` | `CompanionTotemTooltipPatch` |
+| `ItemDrop.LoadFromZDO` | the two overloads merged into one `(ItemData, ZDO, int)` | two patches collapsed into one |
+| `Inventory.AddItem(ItemData,int,int,int)` | gained `skipValidPositionCheck` | `CompanionTotemInventoryAddPatch` |
+| `Inventory.Load` | now **two identical overloads**, so an untyped patch is ambiguous | both covered explicitly |
+| `Smelter.QueueOre(string)` | gained `cheated` | `ChoreAI` smelter feeding |
+| `Fermenter.IsItemAllowed(string)` | gone; takes `ItemData` or a name hash | `ChoreAI` brewing |
+| `ItemStand.GetAttachedItem()` | returns the prefab's **stable hash**, not its name | the Cultivator field marker |
+| `Terminal.ConsoleCommand` ctor | gained `onlyAdmin` | every `de_*` command — fixed by recompiling |
+
+The `ItemStand` one is the only change of kind rather than degree: the ZDO stores
+`s_item` as an int and `ObjectDB` looks the prefab up by that hash, so the
+Cultivator marker is matched against `"Cultivator".GetStableHashCode()` now
+(`ChoreAI.IsCultivatorStand`).
+
+`ConsoleCommand`'s extra argument is why the log also carried
+`MissingMethodException: Method not found: void .ConsoleCommand..ctor(...)` from
+inside `Terminal.InitTerminal` — the old DLL had the 12-argument call baked in.
+Our call sites pass the optional arguments by name, so a rebuild resolves it.
+
+**Nothing else moved.** All 56 patch classes resolve against the 1.0 assemblies
+(verified by walking each `[HarmonyPatch]` attribute with Cecil, not by reading
+them), and the mod has no `transform.Find` UI paths to go stale.
+
+### ValheimServerGuide needed the same treatment
+
+One break: `Inventory.AddItem(name, stack, quality, variant, crafterID,
+crafterName)` made `cheated` a required argument. A guidance reward is earned, so
+it passes `cheated: false` — `true` would flag the character's save as cheated
+and void its achievements. Its 60 patch classes all resolve. **This is an
+unreleased change on top of the published 0.15.0**; item rewards throw on 1.0
+without it.
+
+### Build paths
+
+The 1.0 update **deleted `<game>\BepInEx`**, which both projects referenced for
+`BepInEx.dll`, `0Harmony.dll`, Jotunn and (in LSII) `ValheimServerGuide.dll`.
+Neither project could build at all. Both now resolve the first root that actually
+has the core assemblies (game install → Gale test profile → dedicated server), so
+the next wipe is survivable; `-p:BEPINEX_DIR=...` overrides. ServerGuide's
+`DeployToBepInEx` is now gated on the *game install* specifically, since with the
+fallback in play it would otherwise drop a second loose copy into a managed
+profile and BepInEx would skip one of the two as a duplicate GUID.
+
+### Deploys no longer write through Gale's hard links
+
+Found while deploying, and worth more than the bug that revealed it: **Gale
+installs a mod by hard-linking one cached copy into every profile that uses it.**
+All those paths share an inode, and MSBuild's `Copy` overwrites in place — so
+deploying a dev build to the test profile silently replaced the published DLL in
+the download cache *and in every other profile, including live ones*, with nothing
+in the build log to say so. Every deploy `Copy` is now preceded by a `<Delete>`,
+which breaks the destination out of the link group first.
+
+### Released 0.12.0 (2026-09-10)
+
+Verified in a live session first ([Testing.md](Testing.md) §33 passed), then cut. Version
+bumped in lockstep — csproj, `Plugin.PluginVersion`, package `manifest.json`, package
+`CHANGELOG.md`, package README footer — and the zip rebuilt.
+
+**0.12.0, not 0.11.1:** a game-compatibility break that every player must take is a minor
+bump, not a patch, and the package README now states plainly that this build requires
+Valheim **1.0.7** and that anyone still on an older game should stay on 0.11.0.
+
+**No gameplay change in the release.** The only player-visible difference is that the mod
+loads.
+
+**ServerGuide** is not a dependency of this package, but its item rewards throw on Valheim
+1.0 below **0.16.0**, so both the package CHANGELOG and README name that floor.
+
+---
+
 ## Only one companion had a map pin (2026-09-05)  ✅ VERIFIED
 
 §8o #10: with several allies out, exactly one showed on the map.

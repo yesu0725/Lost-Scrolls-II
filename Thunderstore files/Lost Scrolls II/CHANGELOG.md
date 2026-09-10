@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.12.0
+
+**Valheim 1.0 compatibility.** On Valheim 1.0 the mod did not load at all — not one
+feature. This release fixes that, and changes how the mod fails so a single game update
+can never do it again.
+
+> **This build requires Valheim 1.0.7.** It will not load on an older game version — stay
+> on 0.11.0 if you have not updated. There are no gameplay changes in this release.
+
+### What was wrong
+
+Valheim 1.0 added an argument to a method the companion-totem tooltip hooks into. That one
+hook stopped matching — and because the mod applied all of its patches as a single batch,
+the first failure threw away **every** patch behind it. Recruiting, chores, duels,
+rankings, tournaments, bounties and totems were all disabled by a cosmetic tooltip.
+
+A second 1.0 change (an extra argument on the console-command constructor) meant the old
+build also broke **every mod's console commands**, not just this one's, on any server it
+was installed on.
+
+### What changed
+
+- **Patches are applied one at a time now.** If a future game update moves something, only
+  the feature that depends on it stops working — the rest of the mod carries on, and the
+  log names exactly what failed. Server owners: after a Valheim update, check
+  `LogOutput.log` for `[patch]` lines before assuming everything is fine.
+- **Eight places updated for 1.0** — the totem tooltip and its save/load path, companion
+  pack loading, smelter and fermenter chores, the Cultivator field marker, and the console
+  commands.
+
+### If you use the ServerGuide companion mod
+
+Item rewards from guidance throw an error on Valheim 1.0 with ServerGuide 0.15.0 or older.
+Update ServerGuide to **0.16.0+** alongside this release. Rankings, tournaments and
+bounties are unaffected in themselves — they record and display without it — but their
+guidance-delivered rewards need it.
+
 ## 0.11.0
 
 **The chore system grew up.** One ally now runs a whole workshop instead of one machine, the Rogue took over the herds, and the farmer learned to actually farm.
