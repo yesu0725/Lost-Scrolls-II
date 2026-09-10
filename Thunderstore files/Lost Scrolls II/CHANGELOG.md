@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.12.1
+
+**Fixed: the chest/storage window could only be dragged into the top half of the
+screen.** Drag it toward the bottom and it slid back up, and the position was never
+saved.
+
+The window is now free to go anywhere, and where you drop it is remembered again. If
+you tried to move it before and gave up, it will work now — drag it from any empty part
+of the panel.
+
+*(For the curious: the code that keeps the window from being lost off-screen was
+measuring its position in the wrong units, so it thought the panel was always falling
+off the bottom and nudged it upward — on every frame and every mouse movement, faster
+than you could drag it down. It now measures correctly, and only tidies up once when
+you let go of the mouse instead of arguing with you the whole way.)*
+
 ## 0.12.0
 
 **Valheim 1.0 compatibility.** On Valheim 1.0 the mod did not load at all — not one

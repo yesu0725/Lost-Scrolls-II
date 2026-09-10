@@ -872,7 +872,7 @@ Full design in [Ally-Inventory.md](Ally-Inventory.md). All items below are **unv
 
 **MP note:** pickup/consumption/food run on the companion's **ZDO-owner** client only; the encumbered icon is derived from the replicated container weight so it shows for everyone, but the **fed** icon is owner-client local.
 
-### 16e2. Movable chest/storage panel (2026-08-03)  ⬜ UNVERIFIED
+### 16e2. Movable chest/storage panel (2026-08-03; drag fixed 2026-09-10)  ✅ PASSED
 *(Replaces the old ComfyQuickSlots row-shift test, which passed 2026-07-05 — that mechanic is gone.)*
 1. Open any **vanilla chest** on a fresh config. The panel sits **two inventory rows lower** than vanilla — with a slot mod like **ComfyQuickSlots** installed, its extra player-inventory row is fully visible, not hidden behind the panel.
 2. Hover an **empty part** of the panel (its background, not a slot) → a faint white wash appears. **Hold left mouse and drag** → the panel follows the cursor. Release.
@@ -880,9 +880,15 @@ Full design in [Ally-Inventory.md](Ally-Inventory.md). All items below are **unv
 4. Reopen the chest (and a **companion pack**, `Y`) → both open at the dragged position. `Interface/ContainerPanelOffset` now reads the `x,y` you dropped it at.
 5. **Relog** → the position is still there.
 6. Drag toward a screen edge → the panel **stops** with a sliver still on screen (≥48 px) and can be dragged back.
+6b. **Drag it to the BOTTOM of the screen and release.** It stays down there. This is the
+    2026-09-10 regression: the panel used to slide back up and was confined to the top
+    half, because the off-screen guard measured in the wrong units and re-ran every
+    frame. Check `ContainerPanelOffset` picked up a **negative y** — that value changing
+    away from `auto` is the proof the drag survived at all.
+6c. Drag to each of the other three edges too, releasing each time — left, right, top.
 7. Run **`de_container_reset`** (or set the config to `auto`) → the panel returns to the default two-rows-below spot without a restart.
 
-**Pass:** default placement clears mod-added inventory rows; the panel drags from empty space only, never from item slots/buttons; the position persists across reopen and relog; it can't be lost off screen; reset works.
+**Pass:** default placement clears mod-added inventory rows; the panel drags from empty space only, never from item slots/buttons; it reaches **all four edges** and stays where dropped; the position persists across reopen and relog; it can't be lost off screen; reset works.
 
 ### 16e3. BiomeLords compatibility  ✅ PASSED (2026-07-13) / ⬜ RE-VERIFY (2026-08-03)
 1. With **BiomeLords** installed (which ships this same move-the-chest-UI feature), open a companion pack and a regular chest.

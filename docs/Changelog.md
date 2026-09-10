@@ -7,6 +7,53 @@ marked passed** — assume "unverified in a live session" otherwise.
 
 ---
 
+## The storage panel could only be dragged into the top half — released 0.12.1 (2026-09-10)  ✅ VERIFIED
+
+Reported from live play: the chest/companion-pack window would not go into the lower
+part of the screen. Drag it down and it slid back up; the dropped position was never
+saved either — `Interface/ContainerPanelOffset` still read `auto` on both deploy roots,
+which is what confirmed no drag had ever survived.
+
+**The measurement was in the wrong space.** `ClampToScreen` read
+`RectTransform.GetWorldCorners()` and used the numbers as screen pixels, on an assumption
+written into the line as a comment: *"screen pixels: Valheim's HUD canvas is Screen Space
+Overlay"*. That is the one render mode where world space happens to equal screen space.
+Under any other, those corners are small world units, so every corner tested as
+`maxY < 48` — "off the bottom of the screen" — and the guard pushed the panel **up**.
+
+**What made it a wall rather than a glitch** is that the clamp ran on *every frame* from
+`Apply()` **and** on *every drag event* from `DragBy`. The panel was being shoved upward
+faster than it could be dragged down. The bug was never "the lower half is forbidden";
+it was "you are in a fight with a per-frame correction and losing".
+
+Four changes, because the failure had four parts:
+
+1. **Measure in real screen pixels** — `RectTransformUtility.WorldToScreenPoint` with the
+   canvas's own camera (null for Overlay, `canvas.worldCamera` otherwise). Correct under
+   every render mode, so there is no assumption left to be wrong.
+2. **The clamp stopped running continuously.** It fires when the offset changes (config
+   load or edit) and **once when a drag ends** — never per-frame, never mid-drag. While
+   the pointer is down the player is in charge. *A guard that argues with every drag
+   event cannot be out-dragged.*
+3. **Drag tracks the pointer, not accumulated deltas.** Grab records the panel offset and
+   the cursor's parent-local position; each move sets `start + (cursor now − cursor then)`
+   via `ScreenPointToLocalPointInRectangle`. Accumulated deltas drift whenever anything
+   adjusts the offset underneath them. This also removed the last `canvas.scaleFactor`
+   arithmetic in the file.
+4. **Degenerate measurements refuse to clamp** rather than shoving the panel on bad
+   numbers, and the margin is capped at the panel's own size so a small panel can settle.
+
+A one-shot log prints the measured rect, screen size and canvas render mode whenever the
+panel actually is pulled back, so any repeat report arrives with numbers instead of a
+guess.
+
+**Rule worth keeping: never treat `GetWorldCorners` output as screen pixels.** It is world
+space, and it coincides with pixels only on a Screen Space — Overlay canvas. Use
+`RectTransformUtility.WorldToScreenPoint`. The sibling rule: **a clamp that can run every
+frame will win every argument with the user** — correct on release, not continuously.
+
+---
+
 ## Valheim 1.0 compatibility — released 0.12.0 (2026-09-09)  ✅ VERIFIED
 
 Valheim 1.0.7 (network version 39) shipped, and the mod did not load. The log told

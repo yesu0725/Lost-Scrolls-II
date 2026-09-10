@@ -24,7 +24,7 @@ A spiritual sequel to the deprecated mod **Lost Scrolls** (TaegukGaming), rebuil
 
 ## Setup
 
-> **Valheim 1.0 required.** 0.12.0 is built against Valheim **1.0.7** and will not load on
+> **Valheim 1.0 required.** 0.12.1 is built against Valheim **1.0.7** and will not load on
 > an older game version. If you are still on a pre-1.0 build, stay on **0.11.0**.
 
 1. Install via your mod manager (Gale (recommended) / r2modman / Thunderstore Mod Manager). BepInEx is pulled in automatically.
@@ -65,5 +65,5 @@ This mod is **free to use as is**. Voluntary support is appreciated.
 
 ---
 
-**Version:** 0.12.0
+**Version:** 0.12.1
 **Source / issues / wiki:** https://github.com/yesu0725/Lost-Scrolls-II

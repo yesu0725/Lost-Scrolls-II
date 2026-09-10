@@ -49,6 +49,11 @@ namespace LostScrollsII.Companions
         private bool _dragging;
         private string _lastConfigValue;   // so external config edits are picked up
         private bool _parseWarned;
+        private bool _clampLogged;
+        private Vector2 _dragStartOffset;   // offset when the grab began
+        private Vector2 _dragStartLocal;    // cursor in parent-local units at grab
+        private Vector2 _dragStartPointer;  // cursor in screen px at grab (fallback)
+        private bool _dragPointerValid;
 
         private ContainerDragSurface _surface;
 
@@ -133,6 +138,10 @@ namespace LostScrollsII.Companions
             if (raw == _lastConfigValue) return;
             _lastConfigValue = raw;
             _offset = ParseOffset(raw, gui);
+            // A value from another resolution (or a hand-edited one) can be off
+            // screen. Correct it once, here, rather than every frame in Apply().
+            _panel.anchoredPosition = _basePos + _offset;
+            ClampToScreen();
         }
 
         private Vector2 ParseOffset(string raw, InventoryGui gui)
@@ -170,37 +179,129 @@ namespace LostScrollsII.Companions
             if (_panel == null) return;
             _panel.anchoredPosition = _basePos + _offset;
             _applied = true;
-            ClampToScreen();
         }
 
-        // Push the panel back if it's (nearly) off screen — a drag can't strand it
-        // somewhere unreachable, and a stale config from another resolution can't
-        // hide it either.
+        // The canvas the panel lives under, and the camera to resolve screen points
+        // against. Overlay canvases take a null camera; every other render mode needs
+        // the canvas's own. Getting this wrong is what made the panel un-draggable.
+        private Canvas Canvas()
+        {
+            return _panel != null ? _panel.GetComponentInParent<Canvas>() : null;
+        }
+
+        private Camera UiCamera()
+        {
+            var canvas = Canvas();
+            if (canvas == null) return null;
+            return canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+        }
+
+        // The panel's rectangle in SCREEN PIXELS.
+        //
+        // The old code read RectTransform.GetWorldCorners() and used the numbers as
+        // pixels directly, on the assumption that the panel hangs off a Screen Space
+        // Overlay canvas — the one render mode where world space happens to equal
+        // screen space. Under any other mode those are small world units (single
+        // digits), so every corner tested as "off the bottom of the screen" and the
+        // clamp shoved the panel upward on every frame and every drag event. That is
+        // the whole bug: it was not that the lower half was forbidden, it was that
+        // the panel was being pushed up faster than it could be dragged down.
+        //
+        // WorldToScreenPoint with the right camera is correct for all render modes,
+        // so no assumption is left to be wrong.
+        private bool TryGetScreenRect(out Rect rect)
+        {
+            rect = default;
+            if (_panel == null) return false;
+
+            var cam = UiCamera();
+            var corners = new Vector3[4];
+            _panel.GetWorldCorners(corners);
+
+            var min = new Vector2(float.MaxValue, float.MaxValue);
+            var max = new Vector2(float.MinValue, float.MinValue);
+            for (int i = 0; i < 4; i++)
+            {
+                var sp = RectTransformUtility.WorldToScreenPoint(cam, corners[i]);
+                if (float.IsNaN(sp.x) || float.IsNaN(sp.y)
+                    || float.IsInfinity(sp.x) || float.IsInfinity(sp.y)) return false;
+                min = Vector2.Min(min, sp);
+                max = Vector2.Max(max, sp);
+            }
+
+            var size = max - min;
+            // A degenerate rect means we are measuring something we don't understand.
+            // Refuse to clamp rather than shove the panel somewhere on bad numbers.
+            if (size.x < 1f || size.y < 1f) return false;
+
+            rect = new Rect(min, size);
+            return true;
+        }
+
+        // Where a screen point lands in the panel's parent, in anchoredPosition units.
+        private bool TryScreenPointToLocal(Vector2 screenPos, Camera pressCamera, out Vector2 local)
+        {
+            local = Vector2.zero;
+            var parent = _panel != null ? _panel.parent as RectTransform : null;
+            if (parent == null) return false;
+            var cam = pressCamera != null ? pressCamera : UiCamera();
+            return RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, screenPos, cam, out local);
+        }
+
+        // Convert a screen-pixel delta into the panel's own anchoredPosition units,
+        // by asking the parent rect where two screen points land. Exact under every
+        // render mode and canvas scale — no scaleFactor arithmetic to get wrong.
+        private bool TryScreenDeltaToLocal(Vector2 screenDelta, out Vector2 local)
+        {
+            local = Vector2.zero;
+            var parent = _panel != null ? _panel.parent as RectTransform : null;
+            if (parent == null) return false;
+
+            var cam = UiCamera();
+            var origin = new Vector2(Screen.width, Screen.height) * 0.5f;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, origin, cam, out var a)) return false;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, origin + screenDelta, cam, out var b)) return false;
+
+            local = b - a;
+            return true;
+        }
+
+        // Nudge the panel back only if it is genuinely off screen.
+        //
+        // This runs when the offset changes (config load / edit) and once when a drag
+        // ENDS — never per-frame and never mid-drag. While the pointer is down the
+        // player is in charge; a clamp that argues with every drag event cannot be
+        // out-dragged, which is exactly how a wrong measurement became "the panel is
+        // stuck in the top half".
         private void ClampToScreen()
         {
             if (_panel == null) return;
-            var corners = new Vector3[4];
-            _panel.GetWorldCorners(corners); // screen pixels: Valheim's HUD canvas is Screen Space Overlay
-            float minX = corners[0].x, maxX = corners[2].x;
-            float minY = corners[0].y, maxY = corners[1].y;
+            if (!TryGetScreenRect(out var r)) return;
+
+            // Keep this much of the panel reachable on each axis — but never demand
+            // more than the panel actually measures, or a small panel can't settle.
+            float needX = Mathf.Min(ScreenMargin, r.width);
+            float needY = Mathf.Min(ScreenMargin, r.height);
 
             float dx = 0f, dy = 0f;
-            if (maxX < ScreenMargin) dx = ScreenMargin - maxX;
-            else if (minX > Screen.width - ScreenMargin) dx = Screen.width - ScreenMargin - minX;
-            if (maxY < ScreenMargin) dy = ScreenMargin - maxY;
-            else if (minY > Screen.height - ScreenMargin) dy = Screen.height - ScreenMargin - minY;
+            if (r.xMax < needX) dx = needX - r.xMax;
+            else if (r.xMin > Screen.width - needX) dx = Screen.width - needX - r.xMin;
+            if (r.yMax < needY) dy = needY - r.yMax;
+            else if (r.yMin > Screen.height - needY) dy = Screen.height - needY - r.yMin;
             if (dx == 0f && dy == 0f) return;
 
-            var push = new Vector2(dx, dy) / CanvasScale();
+            if (!TryScreenDeltaToLocal(new Vector2(dx, dy), out var push)) return;
             _offset += push;
             _panel.anchoredPosition = _basePos + _offset;
-        }
 
-        private float CanvasScale()
-        {
-            var canvas = _panel != null ? _panel.GetComponentInParent<Canvas>() : null;
-            float s = canvas != null ? canvas.scaleFactor : 1f;
-            return s > 0.0001f ? s : 1f;
+            if (!_clampLogged)
+            {
+                _clampLogged = true;
+                var canvas = Canvas();
+                Plugin.Log.LogInfo($"[inventory] container panel pulled back on screen: " +
+                    $"rect={r} screen={Screen.width}x{Screen.height} " +
+                    $"canvas={(canvas != null ? canvas.renderMode.ToString() : "none")} push={dx},{dy}");
+            }
         }
 
         // Put the panel back where the game had it (feature turned off mid-session,
@@ -248,23 +349,41 @@ namespace LostScrollsII.Companions
 
         // ---- called by the drag surface ---------------------------------------
 
-        internal void BeginDrag()
-        {
-            _dragging = true;
-        }
-
-        internal void DragBy(Vector2 screenDelta)
+        // Drag tracks the POINTER rather than accumulating deltas: we remember where
+        // the panel and the cursor were when the grab started, and each move sets the
+        // panel to start + (cursor now - cursor then), resolved through the parent
+        // rect. Accumulated deltas drift when the clamp (or anything else) adjusts the
+        // offset underneath them; an absolute anchor cannot.
+        internal void BeginDrag(Vector2 screenPos, Camera pressCamera)
         {
             if (_panel == null) return;
-            _offset += screenDelta / CanvasScale();
+            _dragging = true;
+            _dragStartOffset = _offset;
+            _dragStartPointer = screenPos;
+            _dragPointerValid = TryScreenPointToLocal(screenPos, pressCamera, out _dragStartLocal);
+        }
+
+        internal void DragTo(Vector2 screenPos, Camera pressCamera)
+        {
+            if (_panel == null || !_dragging) return;
+
+            if (_dragPointerValid && TryScreenPointToLocal(screenPos, pressCamera, out var now))
+                _offset = _dragStartOffset + (now - _dragStartLocal);
+            else if (TryScreenDeltaToLocal(screenPos - _dragStartPointer, out var moved))
+                _offset = _dragStartOffset + moved;      // fallback: same maths, via a delta
+            else
+                return;
+
+            // NO clamp here. The player is holding the panel — let them put it where
+            // they want and tidy up once, on release.
             _panel.anchoredPosition = _basePos + _offset;
             _applied = true;
-            ClampToScreen();
         }
 
         internal void EndDrag()
         {
             _dragging = false;
+            ClampToScreen();          // the one place a drag gets corrected
             if (Plugin.ContainerPanelOffset == null) return;
             string value = string.Format(CultureInfo.InvariantCulture, "{0:0.##},{1:0.##}", _offset.x, _offset.y);
             _lastConfigValue = value;                    // our own write, don't re-parse it
@@ -293,13 +412,13 @@ namespace LostScrollsII.Companions
         public void OnBeginDrag(PointerEventData eventData)
         {
             if (eventData.button != PointerEventData.InputButton.Left) return;
-            _owner?.BeginDrag();
+            _owner?.BeginDrag(eventData.position, eventData.pressEventCamera);
         }
 
         public void OnDrag(PointerEventData eventData)
         {
             if (eventData.button != PointerEventData.InputButton.Left) return;
-            _owner?.DragBy(eventData.delta);
+            _owner?.DragTo(eventData.position, eventData.pressEventCamera);
         }
 
         public void OnEndDrag(PointerEventData eventData)

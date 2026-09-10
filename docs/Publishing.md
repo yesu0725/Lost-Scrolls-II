@@ -45,7 +45,7 @@ Folder: `Thunderstore files/Lost Scrolls II/`
 
 | File | Purpose |
 |---|---|
-| `manifest.json` | name `Lost_Scrolls_II`, version `0.12.0` |
+| `manifest.json` | name `Lost_Scrolls_II`, version `0.12.1` |
 | `icon.png` | 256×256 RGBA PNG (author-supplied) |
 | `README.md` | Thunderstore listing copy |
 | `CHANGELOG.md` | per-release notes |
@@ -94,7 +94,33 @@ the base package stays gameplay-only exactly as it always was.
 - The story content is no longer versioned alongside a package. `guidance/` is the
   distribution point now; keep it in step with the ServerGuide `examples/` source of truth.
 
-## 0.12.0 — release notes and upload order  *(current)*
+## 0.12.1 — release notes and upload order  *(current)*
+
+Cut **2026-09-10**. One reported bug, verified fixed in a live session before the cut
+([Testing.md](Testing.md) §16e2 passed).
+
+**The chest/storage window could only be dragged into the top half of the screen** — drag
+it down and it slid back up, and the dropped position was never saved. The off-screen
+guard read `GetWorldCorners()` as screen pixels (true only on a Screen Space — Overlay
+canvas), so every corner tested as "off the bottom" and it pushed the panel **up** — on
+every frame *and* every drag event, faster than it could be dragged down. Now measured
+with `RectTransformUtility.WorldToScreenPoint`, and the guard runs **once on release**
+instead of continuously.
+
+**Why 0.12.1 and not a re-cut of 0.12.0:** a Thunderstore version can never be replaced
+(the lesson from 0.9.0/0.9.1), so a patch number is correct whether or not 0.12.0 had
+already gone up. If 0.12.0 was never uploaded it simply retires unpublished, exactly as
+0.10.0 did.
+
+**Built zip:**
+
+- `Thunderstore files/Lost_Scrolls_II_0.12.1.zip` (279 KB) — verified to hold
+  `manifest.json`, `icon.png`, `README.md` and a `0.12.1.0` DLL at the **root**
+
+**Upload:** Lost Scrolls II 0.12.1. Nothing else. It supersedes 0.12.0 — upload this one,
+not that one.
+
+## 0.12.0 — release notes and upload order  *(superseded by 0.12.1)*
 
 Cut **2026-09-10**. A **compatibility release for Valheim 1.0.7** (network version 39), and
 nothing else — there is no gameplay change in it. Verified in a live session before the cut
@@ -397,13 +423,13 @@ Copy-Item "E:\Valheim Modding\Dvergr Expanded\src\bin\Release\LostScrollsII.dll"
           "$ls\Lost Scrolls II\LostScrollsII.dll" -Force
 
 # Base mod — the only package now (the Quest pack is discontinued)
-Compress-Archive -Path "$ls\Lost Scrolls II\*"    -DestinationPath "$ls\Lost_Scrolls_II_0.12.0.zip"      -Force
+Compress-Archive -Path "$ls\Lost Scrolls II\*"    -DestinationPath "$ls\Lost_Scrolls_II_0.12.1.zip"      -Force
 # ServerGuide (only when its DLL changed — see the caution below)
 Compress-Archive -Path "$sg\ValheimServerGuide\*" -DestinationPath "$sg\ValheimServerGuide_0.15.0.zip"   -Force
 ```
 
 Produced zips (gitignored):
-- `Thunderstore files/Lost_Scrolls_II_0.12.0.zip`
+- `Thunderstore files/Lost_Scrolls_II_0.12.1.zip`
 - `../Valheim ServerGuide/Thunderstore files/ValheimServerGuide_0.15.0.zip` *(that project
   tracks its zips in git, unlike this one — cut it from there, not here)*
 
