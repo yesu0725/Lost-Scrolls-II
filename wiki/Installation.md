@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- **Valheim** (current build)
+- **Valheim 1.0** (0.13.0 is built against 1.0.32)
 - **BepInEx** for Valheim (`denikson-BepInExPack_Valheim`)
 
 That's it. Lost Scrolls II is a single plugin with no hard third-party dependencies.
@@ -22,6 +22,8 @@ That's it. Lost Scrolls II is a single plugin with no hard third-party dependenc
 ## Multiplayer
 
 Install the mod on the **server** and on **every client** that wants companions. Companion state is stored on the world (on each creature), so it persists across relogs and server restarts. Some features are multiplayer-only by design — see [Dvergr Duels](Dvergr-Duels).
+
+**Update the server and every player together.** Tournament and duel-invite matches need 0.13.0 on both sides.
 
 ## Optional: the story mod
 

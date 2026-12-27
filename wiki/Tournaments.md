@@ -20,7 +20,7 @@ For a **party** tournament, up to your maximum party size of totems are locked i
 
 > **Level-gated events.** A host can restrict a tournament to companions of a specific level (for example, a "Level 3 only" bracket). If your companion doesn't match, the entry is turned away — level up or seal a different companion.
 
-> Your companion is safe. The totem is held in escrow, not consumed — it comes back to you on withdraw, if an admin releases it, if the tournament is cancelled, or when the bracket finishes. If you are offline or your inventory is full, the server holds it for you: it arrives after you spawn and have room, or type `/de_claim` in chat. Coin refunds and prizes are held the same way. Admins can list what is waiting with `/de_claim_list`.
+> Your companion is safe. The totem is held in escrow, not consumed — it comes back to you on withdraw, if an admin releases it, if the tournament is cancelled, or when the bracket finishes. If you are offline or your inventory is full, the server holds it for you: it arrives after you spawn and have room, or type `/de_claim` in chat. Coin refunds and prizes are held the same way. Admins can list what is waiting with `/de_claim_list`. *(0.13.0)*
 
 **Changed your mind?** Click **Withdraw** before the bracket begins and your totem is returned immediately.
 
@@ -77,6 +77,9 @@ The bracket itself runs without it, but ServerGuide delivers every message and p
 ## Notes
 
 - Tournaments are **multiplayer** — a companion only fights another player's companion. You need at least two players (four for a full bracket).
+- **Everyone in a match needs version 0.13.0**, and so does the server. An older game is told to update, and its companion isn't summoned.
+- **Just joined?** Wait a few seconds before you press Ready to Fight.
+- A companion that is out for a match **can't be sealed or taken through a portal** until the match is over.
 - A tournament **survives a restart**: it resumes at the same phase, format and round.
 - Companions are summoned **beside their owners**, so the two players in a match need to be near each other for the duel to happen — agree on a meeting place (or watch the stream, if it's a streamed event).
 

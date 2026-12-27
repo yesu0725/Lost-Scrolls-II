@@ -24,7 +24,7 @@ There are **two ways to seal**, and both produce exactly the same totem:
 Notes:
 
 - The number sealed is the **smaller** of Wisps and following companions. Extra Wisps and extra companions are left untouched.
-- Only **Follow-stance, free** companions are sealed — not ones on a chore or in a duel.
+- Only **Follow-stance, free** companions are sealed — not ones on a chore, in a duel, or out for a [tournament](Tournaments) or [duel-invite](Wagers) match.
 - With no Wisps or no following companions present, the Incinerator works exactly like vanilla.
 
 Each totem is renamed **"Communion Totem"** and its tooltip carries the sealed companion's name, caste, level, and owner. (Real Fuling Totems are untouched and still stack and behave normally.)

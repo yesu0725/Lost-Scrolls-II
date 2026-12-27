@@ -71,7 +71,20 @@ An invite nobody accepts eventually expires and refunds you.
 - **View Bracket** (from that panel) — a read-only board showing every running tournament, the full draw, live standings, and every posted duel invite.
 - **Discord** — if your server has a webhook set up, every step is announced: a tournament opening, each player entering, the draw, each duel starting, each result, who's up next, the champion, and a full summary at the end. Duel invites are announced the same way.
 
+## If you're offline or your pack is full
+
+Refunds, winnings and returned totems no longer drop on the ground or disappear because you were away *(0.13.0)*. The server holds them for you:
+
+- They arrive a few seconds after you spawn, once you have room for them.
+- Type `/de_claim` in chat to ask for them right away.
+- Valcoins are paid out when you're online.
+
+A player on an older version gets nothing until they update; their items wait. Admins can see everything that is waiting with `/de_claim_list`.
+
 ## Good to know
+
+- **Both players in a match need version 0.13.0**, and so does the server.
+- A companion that is out for a match can't be sealed or taken through a portal.
 
 - A duel invite's purse is **exactly the two stakes** — nothing is created, the coins just change hands.
 - Your companion always fights **at full health**, however hurt it was when you sealed it.
