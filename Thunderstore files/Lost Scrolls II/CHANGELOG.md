@@ -2,7 +2,7 @@
 
 ## 0.13.0
 
-*In-game test pending.* **Update the server and every player together.** Includes the
+**Update the server and every player together.** Includes the
 0.12.2 fixes below.
 
 - **Fixed: totems, refunds and prizes could be lost** when their owner was offline or
@@ -19,7 +19,7 @@
 
 ## 0.12.2
 
-*In-game test pending.* Built against Valheim 1.0.32. **Update the server and every
+Built against Valheim 1.0.32. **Update the server and every
 player together.**
 
 - **Fixed: the tournament panel (F7) and bounty board (F8) could open empty**, with no
