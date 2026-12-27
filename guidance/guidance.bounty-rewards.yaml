@@ -41,30 +41,6 @@
 guidances:
 
   # ===================================================================
-  # Reference page — what bounty hunting is. Fires on the first bounty
-  # answered, at any tier.
-  # ===================================================================
-  - id: ls_bounty_intro
-    category: Bounty
-    title: "The Wanted Board"
-    version: 1
-    once: true
-    trigger:
-      type: dvergr_bounty_resolved
-    display:
-      mode: raven
-      topic: "The Wanted Board"
-    message: >-
-      Not every Dvergr waits to be found. Some turned the corruption into a weapon
-      long ago and hunt the roads on orders no one alive remembers giving. Those are
-      posted on the Wanted Board, and answering a posting pays — in goods a smith or
-      a cook would sweat for, and sometimes in the patrons' coin. Kill them, or free
-      them with the Rite. The board does not care which; the road is safer either way.
-    summary: >-
-      Hardened Dvergr are posted as bounties. Answer one by killing it or freeing it
-      with the Communion Rite — both pay, and harder postings pay better.
-
-  # ===================================================================
   # TIER 1 — "Wanted" (Black Forest by default)
   # ===================================================================
   - id: ls_bounty_reward_t1
@@ -76,9 +52,10 @@ guidances:
     trigger:
       type: dvergr_bounty_resolved
       tier: 1
+    # chat (was a centre toast): the first answered bounty also opens the
+    # "Hunting the Hardened" rune, and a toast would sit on top of it.
     display:
-      mode: message
-      position: TopLeft
+      mode: chat
     message: "{tierName} bounty answered in the {bountyBiome} ({method})."
     rewards:
       - type: item
@@ -106,9 +83,10 @@ guidances:
     trigger:
       type: dvergr_bounty_resolved
       tier: 2
+    # chat (was a centre toast): the first answered bounty also opens the
+    # "Hunting the Hardened" rune, and a toast would sit on top of it.
     display:
-      mode: message
-      position: TopLeft
+      mode: chat
     message: "{tierName} bounty answered in the {bountyBiome} ({method})."
     rewards:
       - type: item

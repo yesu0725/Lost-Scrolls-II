@@ -90,6 +90,8 @@ namespace LostScrollsII.Economy
                 return;
             }
 
+            if (string.IsNullOrEmpty(playerName)) { done?.Invoke(false, "Could not identify the player to charge."); return; }
+
             ValcoinBridge.Charge(playerName, sku, amount, reason, (ok, msg) =>
             {
                 if (ok) Plugin.Log.LogInfo($"[wager] {playerName} staked {amount} Valcoins ({sku}).");

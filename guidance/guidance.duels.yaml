@@ -29,6 +29,14 @@ guidances:
     cooldown: 2
     trigger:
       type: dvergr_duel_won
+    # display + message are REQUIRED even for a Discord-only broadcast.
+    # GuidanceDisplay.Show is called unconditionally on every fire and resolves the mode
+    # as `entry.Display?.Mode ?? "raven"` — so with no display block this entry was
+    # popping an EMPTY Hugin raven panel after every single duel win. `chat` keeps the
+    # line in the log where a result announcement belongs, and never opens a panel.
+    display:
+      mode: chat
+    message: "Your companion won its duel. The result has been posted to the hall."
     rewards:
       - type: discord
         message: "⚔️ **{companionName}** ({player_name}'s {caste}) won a duel against **{opponent}**!"
@@ -45,6 +53,11 @@ guidances:
     cooldown: 2
     trigger:
       type: dvergr_party_duel_won
+    # Same reason as ls_duel_broadcast above — without a display block this fired an
+    # empty raven popup on every party-duel win.
+    display:
+      mode: chat
+    message: "Your party won its duel. The result has been posted to the hall."
     rewards:
       - type: discord
         message: "🛡️ **{partyName}** (led by {player_name}, {winSize} strong) won a party duel against {opponentOwner}'s team!"

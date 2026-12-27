@@ -24,6 +24,10 @@ guidances:
   # -------------------------------------------------------------------
   # Core command reference — fires on the player's FIRST recruit.
   # -------------------------------------------------------------------
+  # One page on the FIRST recruit, and only one: this used to fire alongside a separate
+  # pack page, the caste's chores, its lore voice, the wager guide and the tournament guide
+  # — five ravens and a rune on a single event. The pack page is merged in here; the
+  # others moved to their own moments (see the header). Rune: 1,300 chars of reference.
   - id: ls_companion_commands
     highlight:
       # The three stances are the point of the paragraph — each one names a distinct behaviour.
@@ -36,36 +40,20 @@ guidances:
     trigger:
       type: dvergr_recruited
     display:
-      mode: raven
+      mode: rune
       topic: "Commanding Your Companion"
-    message: "A freed Dvergr follows and fights at your side, and shows on your map. Hover it and press — [E] to cycle stance: Follow (comes with you, even onto ships and through portals), Guard (holds a spot and fights nearby threats), Standby (waits quietly, won't fight unless struck); [Y] to open its pack (an 8-slot inventory, with a rename field inside); [G] to feed it a health mead and heal it; [J] to duel another player's companion. Press [H] on a workstation to put it to work, or [H] on the companion to call it back. (Default keys — rebindable in the config.) Re-read all of this in the Guide Codex (F3)."
-    summary: "Hover your companion: [E] stance (Follow/Guard/Standby) · [Y] open pack + rename · [G] feed a health mead to heal · [J] duel. [H] on a station to work / on the companion to recall. It shows on your map."
+    message: "A freed Dvergr follows and fights at your side, and shows on your map. Hover it and press — [E] to cycle stance: Follow (comes with you, even onto ships and through portals), Guard (holds a spot and fights nearby threats), Standby (waits quietly, won't fight unless struck); [Y] to open its pack (an 8-slot inventory, with a rename field inside); [G] to feed it a health mead and heal it; [J] to duel another player's companion. Press [H] on a workstation to put it to work, or [H] on the companion to call it back. (Default keys — rebindable in the config.)
+
+Every companion carries its own pack — press [Y] while hovering it to open an 8-slot inventory (just like a chest, and where you rename it too). Stock it and the companion looks after itself: it PICKS UP loose loot of kinds it already carries; EATS food you leave in it, one at a time, for a temporary max-HP boost; SIPS a health mead when badly hurt; and DRINKS poison/fire/frost resist meads to shrug off those hazards. But the pack has a 150 weight cap — overload it and the companion won't fight (though it still follows), so don't turn your ally into a pack mule mid-battle. It drops everything if it falls, and a sealed Communion Totem keeps the pack for when you summon it back.
+
+Re-read all of this in your Quest Log (F3)."
+    summary: "Hover your companion: [E] stance (Follow/Guard/Standby) · [Y] open pack + rename · [G] feed a health mead to heal · [J] duel. [H] on a station to work / on the companion to recall. It shows on your map.
+
+[Y] opens a companion's 8-slot pack (and rename). Leave food/meads in it and it self-feeds, self-heals and resists; picks up matching loot. 150-weight cap — overloaded allies won't fight. Drops its pack on death; totems keep it."
 
   # -------------------------------------------------------------------
   # Companion INVENTORY — the 8-slot pack, feeding, and weight.
   # -------------------------------------------------------------------
-  - id: ls_companion_inventory
-    highlight:
-      # The four things a stocked pack does on its own. Already shouted in caps by the author —
-      # colour makes them scannable instead of merely loud.
-      - any: ["PICKS UP", "EATS", "SIPS", "DRINKS"]
-        color: "#F0C868"
-        style: "Bold"
-      - text: "It drops everything if it falls"
-        color: "#FF9E8A"
-        style: "Bold"
-    category: Companions
-    title: "Your Companion's Pack"
-    version: 1
-    requires: [ls_companion_commands]
-    trigger:
-      type: dvergr_recruited
-    display:
-      mode: raven
-      topic: "Your Companion's Pack"
-    message: "Every companion carries its own pack — press [Y] while hovering it to open an 8-slot inventory (just like a chest, and where you rename it too). Stock it and the companion looks after itself: it PICKS UP loose loot of kinds it already carries; EATS food you leave in it, one at a time, for a temporary max-HP boost; SIPS a health mead when badly hurt; and DRINKS poison/fire/frost resist meads to shrug off those hazards. But the pack has a 150 weight cap — overload it and the companion won't fight (though it still follows), so don't turn your ally into a pack mule mid-battle. It drops everything if it falls, and a sealed Communion Totem keeps the pack for when you summon it back."
-    summary: "[Y] opens a companion's 8-slot pack (and rename). Leave food/meads in it and it self-feeds, self-heals and resists; picks up matching loot. 150-weight cap — overloaded allies won't fight. Drops its pack on death; totems keep it."
-
   # -------------------------------------------------------------------
   # Caste-specific CHORES — each fires when you free that caste.
   # -------------------------------------------------------------------
@@ -80,7 +68,7 @@ guidances:
       mode: raven
       topic: "Chores — Fire Mage"
     message: "A Fire Mage tends heat: smelters, blast furnaces, charcoal kilns and forges. Hover any one of them and press [H] — that spot becomes its post, and it works EVERY heat station within ~20 m of it, walking from one to the next. Keep a chest of ore AND coal within ~10 m; it ferries ore in, feeds fuel, stops at each cap, and stows the finished bars in the nearest chest that already holds them. Press [H] on a station (or on the mage) to recall it. Only a Fire Mage can run these."
-    summary: "Fire Mage → every smelter / blast furnace / kiln / forge within ~20 m of where you posted it. Chest of ore + coal within ~10 m."
+    summary: "A Fire Mage tends heat: smelters, blast furnaces, charcoal kilns and forges. Hover any one of them and press [H] — that spot becomes its post, and it works EVERY heat station within ~20 m of it, walking from one to the next. Keep a chest of ore AND coal within ~10 m; it ferries ore in, feeds fuel, stops at each cap, and stows the finished bars in the nearest chest that already holds them. Press [H] on a station (or on the mage) to recall it. Only a Fire Mage can run these."
 
   - id: ls_chore_ice
     category: Companions
@@ -93,7 +81,7 @@ guidances:
       mode: raven
       topic: "Chores — Ice Mage"
     message: "An Ice Mage runs the refineries: the Eitr Refinery and the Spinning Wheel. Hover one and press [H] — that spot becomes its post, and it works every refinery within ~20 m of it. Keep a chest of the inputs within ~10 m; it loads them, tends the stations and stows what they produce. Press [H] on a station (or the mage) to recall it. Only an Ice Mage can run these."
-    summary: "Ice Mage → every Eitr Refinery / Spinning Wheel within ~20 m of where you posted it. Chest of inputs within ~10 m."
+    summary: "An Ice Mage runs the refineries: the Eitr Refinery and the Spinning Wheel. Hover one and press [H] — that spot becomes its post, and it works every refinery within ~20 m of it. Keep a chest of the inputs within ~10 m; it loads them, tends the stations and stows what they produce. Press [H] on a station (or the mage) to recall it. Only an Ice Mage can run these."
 
   - id: ls_chore_support
     category: Companions
@@ -105,8 +93,8 @@ guidances:
     display:
       mode: raven
       topic: "Chores — Support Mage"
-    message: "A Support Mage keeps the home fires: it can FARM, COOK and BREW. Hover a cooking station, a Stone Oven or a fermenter and press [H]. It then works EVERY station OF THAT KIND within ~20 m — cooking stations (wood and iron), or ovens, or fermenters, but not a mix: a cook that wanders is never where the food is. Put a second and third mage on the other two. It pulls food off before it burns, loads the next batch, KEEPS THE COOKFIRE FED with wood from a chest, and taps the mead when it is ready. FARMING works differently, because a field has nothing to point at: put a CULTIVATOR in the mage's own pack (open it with [Y]), then hover the MAGE and press [H] — the ground it is standing on becomes its field, ~20 m across. It keeps one crop per field, plants several at a time in a tidy square (bigger as it levels), takes seed from its own pack or a chest by the soil, and stores the harvest. Take the cultivator back and it stops. Keep a stocked chest within ~10 m; everything it makes goes back into a chest. Press [H] on the mage to recall it."
-    summary: "Support Mage → the whole kitchen within ~20 m of where you posted it. For farming, give it a CULTIVATOR and press [H] on the mage itself."
+    message: "A Support Mage keeps the home fires: it can FARM, COOK and BREW. Hover a cooking station, a Stone Oven or a fermenter and press [H] — it works every station OF THAT KIND within ~20 m. To farm, put a CULTIVATOR in its pack ([Y]), then hover the MAGE and press [H]: the ground it stands on becomes its field. Keep a stocked chest within ~10 m. Press [H] on the mage to recall it. The full detail is in your Quest Log (F3)."
+    summary: "A Support Mage keeps the home fires: it can FARM, COOK and BREW. Hover a cooking station, a Stone Oven or a fermenter and press [H]. It then works EVERY station OF THAT KIND within ~20 m — cooking stations (wood and iron), or ovens, or fermenters, but not a mix: a cook that wanders is never where the food is. Put a second and third mage on the other two. It pulls food off before it burns, loads the next batch, KEEPS THE COOKFIRE FED with wood from a chest, and taps the mead when it is ready. FARMING works differently, because a field has nothing to point at: put a CULTIVATOR in the mage's own pack (open it with [Y]), then hover the MAGE and press [H] — the ground it is standing on becomes its field, ~20 m across. It keeps one crop per field, plants several at a time in a tidy square (bigger as it levels), takes seed from its own pack or a chest by the soil, and stores the harvest. Take the cultivator back and it stops. Keep a stocked chest within ~10 m; everything it makes goes back into a chest. Press [H] on the mage to recall it."
 
   - id: ls_chore_rogue
     category: Companions
@@ -118,8 +106,8 @@ guidances:
     display:
       mode: raven
       topic: "Chores — Rogue"
-    message: "A Rogue keeps the herds AND clears the ground, both at once. Hover a tamed animal or a CHEST and press [H] — that spot becomes its post, and within ~20 m of it the Rogue feeds hungry animals from a chest of their food, CULLS the surplus, and sweeps loose items into your chests. It leaves three grown animals of each kind, spares the young and the pregnant, kills with a blade at arm's reach, and stores the meat and hides. Since Valheim stops a pen breeding at four, that turnover is what keeps it producing. The one thing it leaves lying is food the herd eats — that was put there on purpose. Press [H] on its post (or the Rogue) to recall it. Only a Rogue does this work."
-    summary: "Rogue → feeds and culls the herd AND hauls loose items into chests, everything within ~20 m of where you posted it. Post it at an animal or at a chest."
+    message: "A Rogue keeps the herds AND clears the ground. Hover a tamed animal or a CHEST and press [H] — that spot becomes its post. Within ~20 m it feeds hungry animals from a chest of their food, culls the surplus (it leaves three grown of each kind and spares the young), stores the meat and hides, and sweeps loose items into your chests. Press [H] on its post or on the Rogue to recall it. The full detail is in your Quest Log (F3)."
+    summary: "A Rogue keeps the herds AND clears the ground, both at once. Hover a tamed animal or a CHEST and press [H] — that spot becomes its post, and within ~20 m of it the Rogue feeds hungry animals from a chest of their food, CULLS the surplus, and sweeps loose items into your chests. It leaves three grown animals of each kind, spares the young and the pregnant, kills with a blade at arm's reach, and stores the meat and hides. Since Valheim stops a pen breeding at four, that turnover is what keeps it producing. The one thing it leaves lying is food the herd eats — that was put there on purpose. Press [H] on its post (or the Rogue) to recall it. Only a Rogue does this work."
 
   # -------------------------------------------------------------------
   # ADVENTURES — taking companions with you.

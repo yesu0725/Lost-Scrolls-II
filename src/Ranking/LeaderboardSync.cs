@@ -190,6 +190,7 @@ namespace LostScrollsII.Ranking
 
         private static void OnPartyRankEvent(long sender, string payload)
         {
+            if (!RpcTrust.FromServer(sender)) return;
             if (Player.m_localPlayer == null || string.IsNullOrEmpty(payload)) return;
             var p = payload.Split('|');
             if (p.Length < 3) return;
@@ -215,6 +216,7 @@ namespace LostScrollsII.Ranking
 
         private static void OnTourJoinAck(long sender, string payload)
         {
+            if (!RpcTrust.FromServer(sender)) return;
             if (Player.m_localPlayer == null) return;
             var p = payload.Split('|');
             if (p.Length < 3) return;
@@ -243,6 +245,7 @@ namespace LostScrollsII.Ranking
 
         private static void OnTourPush(long sender, ZPackage pkg)
         {
+            if (!RpcTrust.FromServer(sender)) return;
             if (ZNet.instance != null && ZNet.instance.IsServer()) return;
             TournamentService.ApplySnapshot(pkg.ReadString());
         }
@@ -273,6 +276,7 @@ namespace LostScrollsII.Ranking
 
         private static void OnTourMatch(long sender, string payload)
         {
+            if (!RpcTrust.FromServer(sender)) return;
             var lp = Player.m_localPlayer;
             if (lp == null) return;
             var p = payload.Split('|');
@@ -293,6 +297,7 @@ namespace LostScrollsII.Ranking
 
         private static void OnTourWon(long sender, string payload)
         {
+            if (!RpcTrust.FromServer(sender)) return;
             var lp = Player.m_localPlayer;
             if (lp == null) return;
             var p = payload.Split('|');
@@ -342,7 +347,7 @@ namespace LostScrollsII.Ranking
                 ZRoutedRpc.instance.InvokeRoutedRPC(sender, RpcAdminAck, status);
         }
 
-        private static void OnAdminAck(long sender, string msg) => ShowLocal(msg);
+        private static void OnAdminAck(long sender, string msg) { if (RpcTrust.FromServer(sender)) ShowLocal(msg); }
 
         // Ask the server (authoritative) whether the local player is an admin, and
         // cache it in LocalIsAdmin. The listen host is always admin. Called on spawn
@@ -366,6 +371,7 @@ namespace LostScrollsII.Ranking
 
         private static void OnAdminChkResp(long sender, string v)
         {
+            if (!RpcTrust.FromServer(sender)) return;
             LocalIsAdmin = v == "1";
             Plugin.Log.LogInfo($"[tourney] server says local player admin = {LocalIsAdmin}.");
         }
@@ -378,7 +384,7 @@ namespace LostScrollsII.Ranking
             if (lp == null) return;
             string S(string s) => (s ?? string.Empty).Replace('|', '/');
             var payload = string.Join("|", new[] { lp.GetPlayerID().ToString(), S(lp.GetPlayerName()), S(name) });
-            if (ZNet.instance != null && ZNet.instance.IsServer()) { ApplyPartyName(payload); return; }
+            if (ZNet.instance != null && ZNet.instance.IsServer()) { ApplyPartyName(0L, payload); return; }
             if (ZRoutedRpc.instance == null) return;
             ZRoutedRpc.instance.InvokeRoutedRPC(ZRoutedRpc.instance.GetServerPeerID(), RpcSetPartyName, payload);
         }
@@ -386,15 +392,15 @@ namespace LostScrollsII.Ranking
         private static void OnSetPartyName(long sender, string payload)
         {
             if (ZNet.instance == null || !ZNet.instance.IsServer()) return;
-            ApplyPartyName(payload);
+            ApplyPartyName(sender, payload);
         }
 
-        private static void ApplyPartyName(string payload)
+        private static void ApplyPartyName(long sender, string payload)
         {
             var p = (payload ?? string.Empty).Split('|');
             if (p.Length < 3) return;
             long.TryParse(p[0], out var ownerId);
-            LeaderboardStore.SetPartyName(ownerId, p[1], p[2]);
+            LeaderboardStore.SetPartyName(ownerId, RpcTrust.SenderName(sender), p[2]);
             BroadcastTable();
         }
 
@@ -438,7 +444,8 @@ namespace LostScrollsII.Ranking
             pkg.SetPos(0);
             var entrantId = pkg.ReadString();
             var ownerId = pkg.ReadLong();
-            var ownerName = pkg.ReadString();
+            pkg.ReadString(); // the name the client sent; not trusted
+            var ownerName = RpcTrust.SenderName(sender);
             var label = pkg.ReadString();
             var caste = pkg.ReadInt();
             var seed = pkg.ReadInt();
@@ -549,7 +556,7 @@ namespace LostScrollsII.Ranking
             if (p.Length < 4) return;
             var currency = Economy.Wager.Parse(p[0]);
             long.TryParse(p[1], out var hostId);
-            var hostName = p[2];
+            var hostName = RpcTrust.SenderName(sender); // p[2] is not trusted
             int.TryParse(p[3], out var paidCoins);
 
             // The Coin stake was taken client-side before the request was sent, so a
@@ -604,6 +611,7 @@ namespace LostScrollsII.Ranking
 
         private static void OnWagerPay(long sender, string payload)
         {
+            if (!RpcTrust.FromServer(sender)) return;
             var lp = Player.m_localPlayer;
             if (lp == null) return;
             var p = (payload ?? string.Empty).Split('|');
@@ -641,6 +649,7 @@ namespace LostScrollsII.Ranking
 
         private static void OnWagerPrize(long sender, string payload)
         {
+            if (!RpcTrust.FromServer(sender)) return;
             var lp = Player.m_localPlayer;
             if (lp == null) return;
             var p = (payload ?? string.Empty).Split('|');
@@ -677,6 +686,7 @@ namespace LostScrollsII.Ranking
 
         private static void OnTourReturn(long sender, ZPackage pkg)
         {
+            if (!RpcTrust.FromServer(sender)) return;
             var lp = Player.m_localPlayer;
             if (lp == null) return;
             pkg.SetPos(0);
@@ -737,6 +747,7 @@ namespace LostScrollsII.Ranking
 
         private static void OnTourSummon(long sender, ZPackage pkg)
         {
+            if (!RpcTrust.FromServer(sender)) return;
             var lp = Player.m_localPlayer;
             if (lp == null) return;
             pkg.SetPos(0);
@@ -822,7 +833,8 @@ namespace LostScrollsII.Ranking
             var inviteId = pkg.ReadString();
             var currency = pkg.ReadString();
             var ownerId = pkg.ReadLong();
-            var ownerName = pkg.ReadString();
+            pkg.ReadString(); // the name the client sent; not trusted
+            var ownerName = RpcTrust.SenderName(sender);
             var entrantId = pkg.ReadString();
             var label = pkg.ReadString();
             var level = pkg.ReadInt();
@@ -899,6 +911,7 @@ namespace LostScrollsII.Ranking
 
         private static void OnInvitePush(long sender, ZPackage pkg)
         {
+            if (!RpcTrust.FromServer(sender)) return;
             if (ZNet.instance != null && ZNet.instance.IsServer()) return;
             DuelInviteService.ApplySnapshot(pkg.ReadString());
         }
@@ -1004,6 +1017,7 @@ namespace LostScrollsII.Ranking
 
         private static void OnLadderPush(long sender, ZPackage pkg)
         {
+            if (!RpcTrust.FromServer(sender)) return;
             // The server is the authority and already has the live table.
             if (ZNet.instance != null && ZNet.instance.IsServer()) return;
             LeaderboardStore.ApplySnapshot(pkg.ReadString());
@@ -1029,6 +1043,7 @@ namespace LostScrollsII.Ranking
 
         private static void OnRankEvent(long sender, string payload)
         {
+            if (!RpcTrust.FromServer(sender)) return;
             if (Player.m_localPlayer == null || string.IsNullOrEmpty(payload)) return;
             var p = payload.Split('|');
             if (p.Length < 5) return;

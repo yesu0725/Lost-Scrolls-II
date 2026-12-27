@@ -1,3 +1,4 @@
+using LostScrollsII.Integration;
 using HarmonyLib;
 using UnityEngine;
 
@@ -80,6 +81,7 @@ namespace LostScrollsII.Bounty
 
         private static void OnBountyActive(long sender, string value)
         {
+            if (!RpcTrust.FromServer(sender)) return;
             // The server is the authority and already knows; ignore any echo.
             if (BountyFeatureGate.IsServerAuthority) return;
             bool active = value == "1";
@@ -121,14 +123,14 @@ namespace LostScrollsII.Bounty
                 ownerId.ToString(), S(ownerName), tier.ToString(), S(method), S(bountyId),
             });
 
-            if (BountyFeatureGate.IsServerAuthority) { ApplyReport(payload); return; }
+            if (BountyFeatureGate.IsServerAuthority) { ApplyReport(0L, payload); return; }
             ZRoutedRpc.instance.InvokeRoutedRPC(
                 ZRoutedRpc.instance.GetServerPeerID(), RpcBountyReport, payload);
         }
 
-        private static void OnBountyReport(long sender, string payload) => ApplyReport(payload);
+        private static void OnBountyReport(long sender, string payload) => ApplyReport(sender, payload);
 
-        private static void ApplyReport(string payload)
+        private static void ApplyReport(long sender, string payload)
         {
             if (!BountyFeatureGate.IsServerAuthority) return;
             // The feature gate is re-checked here rather than trusted from the client:
@@ -139,14 +141,15 @@ namespace LostScrollsII.Bounty
             if (p.Length < 4) return;
             long.TryParse(p[0], out var ownerId);
             int.TryParse(p[2], out var tier);
+            var ownerName = RpcTrust.SenderName(sender); // p[1] is not trusted
 
-            if (!BountyLeaderboardStore.ApplyResolution(ownerId, p[1], tier, p[3],
+            if (!BountyLeaderboardStore.ApplyResolution(ownerId, ownerName, tier, p[3],
                     out var rank, out var points))
             {
                 return;
             }
 
-            Plugin.Log.LogInfo($"[bounty] ladder: '{p[1]}' answered a tier {tier} bounty ({p[3]}) " +
+            Plugin.Log.LogInfo($"[bounty] ladder: '{ownerName}' answered a tier {tier} bounty ({p[3]}) " +
                 $"— {points} points, rank #{rank}.");
             BroadcastLadder();
 
@@ -177,6 +180,7 @@ namespace LostScrollsII.Bounty
 
         private static void OnBountyPush(long sender, ZPackage pkg)
         {
+            if (!RpcTrust.FromServer(sender)) return;
             if (BountyFeatureGate.IsServerAuthority) return; // host already has the live table
             BountyLeaderboardStore.ApplySnapshot(pkg.ReadString());
         }
@@ -218,6 +222,7 @@ namespace LostScrollsII.Bounty
 
         private static void OnBoardPush(long sender, ZPackage pkg)
         {
+            if (!RpcTrust.FromServer(sender)) return;
             if (BountyFeatureGate.IsServerAuthority) return;
             BountyBoardStore.ApplySnapshot(pkg.ReadString());
         }
@@ -244,7 +249,7 @@ namespace LostScrollsII.Bounty
             {
                 lp.GetPlayerID().ToString(), S(lp.GetPlayerName()), S(postingId),
             });
-            if (BountyFeatureGate.IsServerAuthority) { ShowLocal(ApplyAccept(payload)); return; }
+            if (BountyFeatureGate.IsServerAuthority) { ShowLocal(ApplyAccept(0L, payload)); return; }
             ZRoutedRpc.instance.InvokeRoutedRPC(
                 ZRoutedRpc.instance.GetServerPeerID(), RpcBoardAccept, payload);
         }
@@ -252,18 +257,18 @@ namespace LostScrollsII.Bounty
         private static void OnBoardAccept(long sender, string payload)
         {
             if (!BountyFeatureGate.IsServerAuthority) return;
-            var status = ApplyAccept(payload);
+            var status = ApplyAccept(sender, payload);
             if (!string.IsNullOrEmpty(status))
                 ZRoutedRpc.instance.InvokeRoutedRPC(sender, RpcBoardAck, status);
         }
 
-        private static string ApplyAccept(string payload)
+        private static string ApplyAccept(long sender, string payload)
         {
             if (!BountyFeatureGate.IsEnabled) return "Bounty hunting isn't active here.";
             var p = (payload ?? string.Empty).Split('|');
             if (p.Length < 3) return null;
             long.TryParse(p[0], out var ownerId);
-            var status = BountyBoardStore.Accept(ownerId, p[1], p[2]);
+            var status = BountyBoardStore.Accept(ownerId, RpcTrust.SenderName(sender), p[2]);
             BroadcastBoard();
             return status;
         }
@@ -329,7 +334,7 @@ namespace LostScrollsII.Bounty
                 near.x.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 near.z.ToString(System.Globalization.CultureInfo.InvariantCulture),
             });
-            if (BountyFeatureGate.IsServerAuthority) { ShowLocal(ApplyCommission(payload)); return; }
+            if (BountyFeatureGate.IsServerAuthority) { ShowLocal(ApplyCommission(0L, payload)); return; }
             ZRoutedRpc.instance.InvokeRoutedRPC(
                 ZRoutedRpc.instance.GetServerPeerID(), RpcBoardCommission, payload);
         }
@@ -337,12 +342,12 @@ namespace LostScrollsII.Bounty
         private static void OnBoardCommission(long sender, string payload)
         {
             if (!BountyFeatureGate.IsServerAuthority) return;
-            var status = ApplyCommission(payload);
+            var status = ApplyCommission(sender, payload);
             if (!string.IsNullOrEmpty(status))
                 ZRoutedRpc.instance.InvokeRoutedRPC(sender, RpcBoardAck, status);
         }
 
-        private static string ApplyCommission(string payload)
+        private static string ApplyCommission(long sender, string payload)
         {
             if (!BountyFeatureGate.IsEnabled) return "Bounty hunting isn't active here.";
             var p = (payload ?? string.Empty).Split('|');
@@ -353,12 +358,12 @@ namespace LostScrollsII.Bounty
             float.TryParse(p[3], System.Globalization.NumberStyles.Float,
                 System.Globalization.CultureInfo.InvariantCulture, out float z);
 
-            var status = BountyBoardStore.CreateTutorial(ownerId, p[1], new Vector3(x, 0f, z), out _);
+            var status = BountyBoardStore.CreateTutorial(ownerId, RpcTrust.SenderName(sender), new Vector3(x, 0f, z), out _);
             BroadcastBoard();
             return status;
         }
 
-        private static void OnBoardAck(long sender, string msg) => ShowLocal(msg);
+        private static void OnBoardAck(long sender, string msg) { if (RpcTrust.FromServer(sender)) ShowLocal(msg); }
 
         private static void ShowLocal(string msg)
         {

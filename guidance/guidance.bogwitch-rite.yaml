@@ -22,7 +22,7 @@
 # Lost Scrolls II's own caste detection (CommunionService.DetectCaste) reads
 # whatever's equipped at recruit time, same as any other Dvergr. Rite 1
 # matches the story's intended "meet Rogue first" order (see
-# ls_guide_recruit_order in guidance.lost-scrolls.yaml).
+# ls_order_of_communion in guidance.lost-scrolls.yaml).
 #
 # SOFT DEPENDENCY: "BogWitch" is a trader provided by ProfMags-TraderOverhaul
 # (Hearthbound modpack), not a standalone mod. On a server without it, the
@@ -30,6 +30,71 @@
 # error, no crash, and no effect on any other Lost Scrolls II content.
 # ==========================================================================
 guidances:
+
+  # ---- The tracked path through both rites ---------------------------------
+  # Added 2026-10-02. The rites themselves are `once: false` (they renew every two
+  # days), and a repeatable entry never appears in the Codex — so nothing showed a
+  # player where they were in this storyline or what came next. This chain is that
+  # map. It changes nothing about the rites: every step is a chat line that rides an
+  # event the rite entries already handle (their rune panels stay the only popups).
+  #
+  # Steps 2 and 5 wait on `entry_finished` of the rite entries rather than counting
+  # kills themselves: a counter step only starts counting AFTER its own trigger, so it
+  # would miss the first kill the rite already counted and the two would disagree.
+  # The rite entries are multi-count kills, so their own 1/2 tally shows in the Codex.
+  - id: ls_echo_in_the_mire
+    title: "An Echo in the Mire"
+    category: Companions
+    version: 1
+    summary: >-
+      Walked both of the Bog Witch's rites: two Draugr Elite broken for a scout, two Wraiths by night
+      for a mage, and each freed with the Communion Rite. Either rite can be walked again every two
+      days, for another companion — Shift + E on the Bog Witch.
+    steps:
+      - trigger:
+          type: npc_conversation
+          npc: BogWitch
+        display:
+          mode: chat
+        message: "New quest: An Echo in the Mire. It is on your tracker (F10)."
+        description: "Shift + E on the Bog Witch in the Swamp."
+      - trigger:
+          type: entry_finished
+          entry: ls_bogwitch_echo_rite
+        display:
+          mode: chat
+        message: "A Dvergr wakes nearby. Subdue it gently — do not kill it."
+        description: >-
+          Ask the Bog Witch of the echo in the mire (Shift + E). Then kill 2 Draugr Elite — they guard
+          the Sunken Crypts. A wild Dvergr wakes beside you.
+      - trigger:
+          type: dvergr_recruited
+        display:
+          mode: chat
+        message: "The scout walks with you. The Bog Witch has a deeper echo to tell of."
+        description: >-
+          Free the Dvergr that woke: wear it below a fifth of its health without killing it, then hold
+          Block while aiming at it until the rite completes. If the rite breaks, subdue it again.
+      - trigger:
+          type: npc_conversation
+          npc: BogWitch
+        display:
+          mode: chat
+        message: "She speaks of something that walks only by night."
+        description: "Return to the Bog Witch (Shift + E) and ask of the deeper echo."
+      - trigger:
+          type: entry_finished
+          entry: ls_bogwitch_mage_rite
+        display:
+          mode: chat
+        message: "Something stranger wakes nearby — flame, frost or a healer's calm. Subdue it as before."
+        description: "Kill 2 Wraiths — they walk the Swamp only at night. A Dvergr mage wakes beside you."
+      - trigger:
+          type: dvergr_recruited
+        display:
+          mode: chat
+        message: "Two echoes freed from the mire. Both rites renew every two days."
+        description: "Free the mage the same way: subdue it, then hold Block on it until the rite completes."
 
   # ---- Reveal: Bog Witch tells of the echo trapped in the crypts ----------
   - id: ls_bogwitch_echo_intro
@@ -50,6 +115,9 @@ guidances:
       topic: "The Bog Witch"
     hover_text:
       default: "[Shift + E] Ask of the echo in the mire"
+    # No `message:` needed. A node-tree conversation never shows one in the panel, and
+    # this entry is `once: true` with a `summary:` -- so whenever the Codex lists it, it is
+    # complete and GuidanceCodex prefers the summary over any body text.
     conversation:
       nodes:
         - id: root
@@ -124,6 +192,35 @@ guidances:
         item: Coins
         amount: 20
 
+  # ---- Marker: records that the first rite has been performed ---------------
+  # WHY THIS EXISTS: ls_bogwitch_mage_intro must unlock after the first Rite of Waking,
+  # but it cannot `requires: [ls_bogwitch_echo_rite]` — that entry is `once: false` so
+  # the engine never records a fire for it (every SeenTracker.MarkFired call site is
+  # wrapped in `if (entry.Once)`), and an unrecorded entry can never satisfy a
+  # prerequisite. This one-shot marker rides `entry_finished`, which IS raised for
+  # repeatable entries, and gives the reveal something durable to hang on.
+  # `mode: chat` on purpose: this fires immediately after the rite's rune panel opens, so
+  # it must not open a second panel. `message` is therefore the chat line only — the Codex
+  # shows `summary` instead, because a complete entry with a summary always prefers it
+  # (GuidanceCodex.ShowEntry:1155).
+  - id: ls_bogwitch_first_rite_done
+    title: "The Rite of Waking — Performed"
+    category: Companions
+    version: 1
+    once: true
+    scope: player
+    trigger:
+      type: entry_finished
+      entry: ls_bogwitch_echo_rite
+    display:
+      mode: chat
+    message: >-
+      The rite is done — and it may be walked again in a day or two, for another of the small
+      folk. The Bog Witch will speak of a deeper echo now: Shift + E on her.
+    summary: >-
+      Walked the Rite of Waking. It may be walked again after a day or two, and the Bog Witch
+      will now speak of a deeper echo — Shift + E on her to hear it.
+
   # ---- Reveal: a deeper echo, unlocked after the first rite -----------------
   - id: ls_bogwitch_mage_intro
     highlight:
@@ -139,7 +236,9 @@ guidances:
     category: Companions
     version: 1
     once: true
-    requires: [ls_bogwitch_echo_rite]
+    # Gated on the one-shot marker, NOT on ls_bogwitch_echo_rite itself — that rite is
+    # `once: false` and so never records a fire, which left this reveal unreachable.
+    requires: [ls_bogwitch_first_rite_done]
     trigger:
       type: npc_conversation
       npc: BogWitch
@@ -148,6 +247,9 @@ guidances:
       topic: "The Bog Witch"
     hover_text:
       default: "[Shift + E] Ask of the deeper echo"
+    # No `message:` needed. A node-tree conversation never shows one in the panel, and
+    # this entry is `once: true` with a `summary:` -- so whenever the Codex lists it, it is
+    # complete and GuidanceCodex prefers the summary over any body text.
     conversation:
       nodes:
         - id: root

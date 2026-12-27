@@ -20,12 +20,10 @@
 #
 # Both are Valheim unique keys, so they persist per character with the save.
 #
-# WHY HALDOR, AND WHY Shift + E
-# -----------------------------
-# `npc_conversation` patches Trader.Interact: a SHORT press opens the vanilla
-# store, SHIFT + E opens the conversation. (ServerGuide used hold-[E] for this
-# before 0.14.0; if you edit this text, match whatever NpcConversationTrigger
-# actually listens for.) Haldor is used because he
+# WHY HALDOR, AND WHY [Shift + E]
+# ----------------------------
+# `npc_conversation` patches Trader.Interact: plain [E] opens the vanilla store,
+# [Shift + E] opens the conversation (VSG 0.15+; it used to be a hold-[E]). Haldor is used because he
 # exists in every world with no extra dependency. (The server previously ran
 # ProfMags-HaldorBounties on the same NPC; it is being retired in favour of this
 # system, so there is no longer a conflict to avoid.)
@@ -141,6 +139,8 @@ guidances:
   # NOTE this duplicates nothing from guidance.bounty-rewards.yaml: that
   # file owns the REWARD bundles, this one owns the quest + the how-to.
   # ===================================================================
+  # Also carries the old "Wanted Board" raven (ls_bounty_intro, merged 2026-10-02): both
+  # fired on the first answered bounty, a raven and a rune on one event.
   - id: ls_bounty_howto
     category: Bounty
     title: "Hunting the Hardened"
@@ -152,17 +152,9 @@ guidances:
     display:
       mode: rune
       topic: "Hunting the Hardened"
-    message: >-
-      The warden's list is open to you now. Press <color=#FFD24A>[F8]</color>, or
-      use the <color=#FFD24A>Bounty Board</color> button in your inventory, to read
-      the postings — each one names how dangerous the quarry is and where it was
-      last seen. Take one and it is marked on your map; travel there and it will
-      find you before you find it.
-
-      Kill it or free it with the Rite; both close a posting and both pay the same.
-      Harder postings pay better, and the hunters who answer the most of them are
-      remembered on the board.
+    message: "Not every Dvergr waits to be found. Some turned the corruption into a weapon long ago and hunt the roads on orders no one alive remembers giving. Those are posted on the Wanted Board, and answering a posting pays — in goods a smith or a cook would sweat for, and sometimes in the patrons' coin. Kill them, or free them with the Rite. The board does not care which; the road is safer either way.\n\nThe warden's list is open to you now. Press <color=#FFD24A>[F8]</color>, or use the <color=#FFD24A>Bounty Board</color> button in your inventory, to read the postings — each one names how dangerous the quarry is and where it was last seen. Take one and it is marked on your map; travel there and it will find you before you find it.\nKill it or free it with the Rite; both close a posting and both pay the same. Harder postings pay better, and the hunters who answer the most of them are remembered on the board."
     summary: >-
+      Hardened Dvergr are posted as bounties on the Wanted Board, and answering one pays.
       Press [F8] or use the Bounty Board button in your inventory. Take a posting,
       travel to the mark, and either kill the Dvergr or free it with the Communion
       Rite — both count.

@@ -31,11 +31,11 @@
 # ZoneLocation prefab names below can be confirmed from the BepInEx log.
 #
 # ── STARTING THE LORE ─────────────────────────────────────────────────────────
-# Everything begins at `StartTemple` (the sacrificial stones where a character
-# first wakes). New characters trigger the opening the moment they spawn.
-# Players who were ALREADY on the server (and are off elsewhere) are nudged back
-# by `ls_call_to_start` — a raven message on a timer that keeps pointing them to
-# the stones until they've actually read the opening beat (stop_when).
+# The opening beat ("No New Thing") arrives as a raven about ten minutes into a
+# character's first session — no longer at the StartTemple
+# spawn, where it landed on top of vanilla's intro and Hugin's stone tips. The old
+# `ls_call_to_start` nag (a raven every 30 minutes until the player walked back to
+# the stones) is gone: the opening now reaches everyone without a trip back.
 #
 # ── ORDER / "where to go next" ────────────────────────────────────────────────
 # Because location dedup is one-shot, these are INDEPENDENT entries (not a
@@ -52,46 +52,31 @@
 
 guidances:
   # ===================================================================
-  # Call to the beginning — nudge returning players back to StartTemple.
-  # ===================================================================
-  # Fires ~1 min after login for anyone who has NOT yet read the opening beat,
-  # then again on a long cooldown, until they reach the sacrificial stones
-  # (stop_when: ls_beat_meadows_start). New characters spawn AT StartTemple, so
-  # ls_beat_meadows_start fires within seconds and this nudge is suppressed for
-  # them before it ever shows.
-  - id: ls_call_to_start
-    category: LostScrolls
-    title: "The Tale Begins at the Stones"
-    version: 1
-    once: false
-    cooldown: 1800
-    stop_when: [ls_beat_meadows_start]
-    trigger:
-      type: timed
-      interval: "60"
-    display:
-      mode: raven
-      topic: "Return to the Stones"
-    message: "A tale was begun where you first drew breath — at the sacrificial stones. Return to them, and read what the world has forgotten."
-
-  # ===================================================================
   # MEADOWS — innocence, and the curse of toil
   # ===================================================================
   - id: ls_beat_meadows_start
-    category: LostScrolls
+    category: "The Lost Scrolls"
     title: "No New Thing"
     version: 1
     summary: "You wake among the sacrificial stones. The peace is a surface; the road beneath it is old."
+    # NOT `distance: StartTemple` any more (changed 2026-10-02). A new character spawns
+    # inside that radius, so this intro panel opened during vanilla's own intro text and
+    # Hugin's stone tips. It now rides the server welcome (timed, ~10 min in) as a raven,
+    # which VSG queues behind the welcome raven — read one, then the other.
+    # This is the copy that ships with the mod, so it cannot depend on a server's own
+    # welcome entry: a one-time `timed` raven, ten minutes into the first session, does
+    # the same job (the Hearthbound server copy chains it off that server's welcome).
     trigger:
-      type: distance
-      location: "StartTemple"
+      type: timed
+      id: ls_beat_meadows_start_timer
+      interval: "600"
     display:
-      mode: intro
+      mode: raven
       topic: "No New Thing"
-    message: "You wake where the dead were once offered, and call it a beginning. But there is no new thing under the sun — only the old road, dressed as a choice. Walk it, then. Seek the antlered altar of these meadows."
+    message: "You woke where the dead were once offered, and call it a beginning. But there is no new thing under the sun — only the old road, dressed as a choice. Walk it, then. Seek the antlered altar of these meadows."
 
   - id: ls_beat_meadows_altar
-    category: LostScrolls
+    category: "The Lost Scrolls"
     title: "A God in Antler and Bone"
     version: 1
     summary: "The first altar. A god was bound and named master — the creature served, the Creator forgotten."
@@ -115,7 +100,7 @@ guidances:
   # BLACK FOREST — the dark that waits; Damon named
   # ===================================================================
   - id: ls_beat_bf_crypt
-    category: LostScrolls
+    category: "The Lost Scrolls"
     title: "The Dark That Waits"
     version: 1
     summary: "Beneath the black pines, in the burial chambers, a light still shines that the dark cannot take — but chooses not to see."
@@ -136,7 +121,7 @@ guidances:
     message: "Down where the dark waits in stone and root, a light still shines — and the darkness comprehended it not. Damon learned to love the dark instead. Now seek the old one, rooted and raging, at the heart of this forest."
 
   - id: ls_beat_bf_elder
-    category: LostScrolls
+    category: "The Lost Scrolls"
     title: "The Shadow, Older Than His Name"
     version: 1
     summary: "At the Elder's altar the shadow Damon served is named: older than Damon, it settled where iron sleeps and waited to be wanted."
@@ -160,7 +145,7 @@ guidances:
   # SWAMP — decay, groaning, the wages of the path
   # ===================================================================
   - id: ls_beat_swamp_crypt
-    category: LostScrolls
+    category: "The Lost Scrolls"
     title: "A Rite of Waking"
     version: 1
     summary: "In the sunken crypts: the small folk once knew a rite — not of binding, but of waking. The whole creation groans, unheard."
@@ -181,7 +166,7 @@ guidances:
     message: "The small folk knew a rite here once — not of binding, but of waking. The whole creation groaneth and travaileth in pain together, and none stoop to listen. Find the drowned hill that calls itself a king."
 
   - id: ls_beat_swamp_bonemass
-    category: LostScrolls
+    category: "The Lost Scrolls"
     title: "The Wages of the Path"
     version: 1
     summary: "A hill of the drowned, ruling nothing — the end of every path left unturned."
@@ -205,7 +190,7 @@ guidances:
   # MOUNTAIN — cold isolation; each gone his own way
   # ===================================================================
   - id: ls_beat_mtn_cave
-    category: LostScrolls
+    category: "The Lost Scrolls"
     title: "A Ward Taught to Kill"
     version: 1
     summary: "In the frost caves, a warmth kept prisoner. What was made to shelter was taught to kill and forgot it was ever a ward."
@@ -226,7 +211,7 @@ guidances:
     message: "Here a warmth was kept prisoner in the cold. What was made to shelter was taught to kill, and forgot it was ever a ward. There is a way which seemeth right unto a man. Seek the lone queen above, guarding eggs no spring will warm."
 
   - id: ls_beat_mtn_moder
-    category: LostScrolls
+    category: "The Lost Scrolls"
     title: "Every One to His Own Way"
     version: 1
     summary: "The queen of the peak, high and alone. All have gone astray, each turned to his own way."
@@ -250,7 +235,7 @@ guidances:
   # PLAINS — pride, false worship, the way that ends in death
   # ===================================================================
   - id: ls_beat_plains_camp
-    category: LostScrolls
+    category: "The Lost Scrolls"
     title: "They Made a God of a Totem"
     version: 1
     summary: "In the fuling camps: they dance around a totem and call it a god — wise in their own eyes, and fools."
@@ -271,7 +256,7 @@ guidances:
     message: "They dance around a totem and call it a god — and worshipped and served the creature, and were glad of it. Professing themselves to be wise, they became fools. Find the hand of the fallen king in the grass."
 
   - id: ls_beat_plains_yagluth
-    category: LostScrolls
+    category: "The Lost Scrolls"
     title: "The End of the Road"
     version: 1
     summary: "The fallen king's hand still reaches, crowned and kingless. The road that felt right to all who walked it ended here."
@@ -295,7 +280,7 @@ guidances:
   # MISTLANDS — the mirror: servants of their own path; the rite of truth
   # ===================================================================
   - id: ls_beat_mist_camp
-    category: LostScrolls
+    category: "The Lost Scrolls"
     title: "So Are You"
     version: 1
     summary: "The corrupted Dvergr toil, bound to a purpose they no longer remember. Whoever serves sin is its slave. So are you."
@@ -316,7 +301,7 @@ guidances:
     message: "See them toil, the small folk, bound to a purpose they no longer remember. Whosoever committeth sin is the servant of sin. So are you. Free one — the rite is offered, not forced — then seek their diggings, deeper in the fog."
 
   - id: ls_beat_mist_excavation
-    category: LostScrolls
+    category: "The Lost Scrolls"
     title: "Look at It Again"
     version: 1
     summary: "They dig for masters turned to dust. Set a freed one to your chores — and see yourself in it."
@@ -337,7 +322,7 @@ guidances:
     message: "They dig for masters long turned to dust, in the sweat of a brow that is not their own. Set a freed one to your chores, and look at it again. Then find the great gate, where the rite once had keepers."
 
   - id: ls_beat_mist_queen
-    category: LostScrolls
+    category: "The Lost Scrolls"
     title: "If Any Remain to Ask"
     version: 1
     summary: "At the Queen's gate: the rite had keepers once. The captive creation may yet be freed — if any remain to ask it."
@@ -361,7 +346,7 @@ guidances:
   # ASHLANDS — judgment, hopelessness — and one held-back light
   # ===================================================================
   - id: ls_beat_ash_ruins
-    category: LostScrolls
+    category: "The Lost Scrolls"
     title: "Where the Road Leads"
     version: 1
     summary: "The world's end is on fire, and always was coming. No hope, and without God in the world — this is where the road leads."
@@ -382,7 +367,7 @@ guidances:
     message: "The end of the world is on fire, and it was always coming. Having no hope, and without God in the world — this is where the road leads. Seek the black fortress in the ash."
 
   - id: ls_beat_ash_fortress
-    category: LostScrolls
+    category: "The Lost Scrolls"
     title: "A Light in the Shadow of Death"
     version: 1
     summary: "Damon only showed the world the road it wanted. The god of this age has blinded it. And yet a light has shined on those in the shadow of death — the shadow thins, but does not end."
@@ -403,51 +388,51 @@ guidances:
   # the world-narration beats above (intro/rune). Each carries the note that
   # truth, not force, is what freed it — the rite's whole point.
   - id: ls_voice_rogue
-    category: LostScrolls
+    category: "The Lost Scrolls"
     title: "A Scout Freed"
     version: 1
     trigger:
       type: dvergr_recruited
       caste: Rogue
+    # chat (was raven): the recruit event already shows the caste's chores page.
     display:
-      mode: raven
-      topic: "A Scout Freed"
+      mode: chat
     message: "The truth shall make you free — and a freed thing guards by choice, not fear. Its wariness outlives the shadow; now it watches at your side."
 
   - id: ls_voice_firemage
-    category: LostScrolls
+    category: "The Lost Scrolls"
     title: "A Forge-Keeper Freed"
     version: 1
     trigger:
       type: dvergr_recruited
       caste: FireMage
+    # chat (was raven): the recruit event already shows the caste's chores page.
     display:
-      mode: raven
-      topic: "A Forge-Keeper Freed"
+      mode: chat
     message: "The fire answers gently now — a forge remembered, not a pyre. What the shadow made wild, the offered truth made warm again."
 
   - id: ls_voice_icemage
-    category: LostScrolls
+    category: "The Lost Scrolls"
     title: "A Warden Freed"
     version: 1
     trigger:
       type: dvergr_recruited
       caste: IceMage
+    # chat (was raven): the recruit event already shows the caste's chores page.
     display:
-      mode: raven
-      topic: "A Warden Freed"
+      mode: chat
     message: "The cold is a ward again, not a weapon — it keeps now what it would once have killed. Set free indeed, it shelters instead of slays."
 
   - id: ls_voice_supportmage
-    category: LostScrolls
+    category: "The Lost Scrolls"
     title: "A Rite-Keeper Freed"
     version: 1
     trigger:
       type: dvergr_recruited
       caste: SupportMage
+    # chat (was raven): the recruit event already shows the caste's chores page.
     display:
-      mode: raven
-      topic: "A Rite-Keeper Freed"
+      mode: chat
     message: "A thousand winters it gave the rite away and kept none. Strange mercy, to receive it back — to be taught its own rite, and freed by it."
 
   # =====================================================================
@@ -469,71 +454,60 @@ guidances:
   #   - Recruiting out of order is NOT blocked by the mod (recruitment
   #     isn't order-gated); the guide simply won't advance until you free
   #     the caste it's currently asking for. That's what teaches the order.
-  - id: ls_guide_recruit_order
-    category: LostScrolls
-    title: "The Order of Communion"
+  # The Mistlands briefing: how the rite works, and the caste order. A single raven
+  # on entering the fog (nothing else fires there since the BiomeLords biome
+  # briefings became Trail chains).
+  - id: ls_order_intro
+    category: "The Lost Scrolls"
+    title: "The Order of Communion — the Four Castes"
     version: 1
-    summary: "Free the four Dvergr castes in order: Rogue, then Fire Mage, Ice Mage, and Support Mage. Subdue each below a fifth of its health without killing it, then commune (G)."
-    steps:
-      # Step 1 — activates the guide on entering the Mistlands and explains
-      # the recruit mechanic + the order. (Its own description isn't shown:
-      # a chain stays hidden from the tracker until its first step fires.)
-      - trigger:
-          type: biome
-          biome: "Mistlands"
-        display:
-          mode: raven
-          topic: "The Order of Communion"
-        message: "Four castes wait in the fog, each twisted from what it was. Free them in order, for the rite is learned, not forced. Wear a Dvergr down below a fifth of its life — do NOT kill it — then commune (G). Begin with the scouts."
-        description: "Enter the Mistlands, where the corrupted Dvergr dwell."
+    once: true
+    trigger:
+      type: biome
+      biome: "Mistlands"
+    display:
+      mode: raven
+      topic: "The Order of Communion"
+    message: "Four castes wait in the fog, each twisted from what it was: the scouts, who carry no staff; the forge-keepers, with fire staffs; the wardens, with frost; and the rite-keepers, with healing staffs, deep in the great strongholds. Free them in that order, for the rite is learned, not forced. Wear a Dvergr below a fifth of its life — do NOT kill it — then hold Block while aiming at it until the rite completes. Lower your guard, stray, or take a blow, and the rite breaks."
 
-      # Step 2 — Rogue first. Description is the live objective shown while
-      # this step is pending (i.e. right after step 1 fired).
+  # The tracked walkthrough. Replaces ls_guide_recruit_order (new id, so old saved
+  # step indexes can't land on the wrong step). It now STARTS on the first Rogue
+  # freed anywhere — including the Bog Witch's Swamp rite — instead of on entering
+  # the Mistlands, which left Swamp-freed Rogues uncounted and the chain asking for
+  # a second one. Every step is a chat line: each recruit already opens the caste's
+  # chores page, and a second panel would replace it. The old text said "press G";
+  # the rite is hold-Block now (G only feeds a companion).
+  - id: ls_order_of_communion
+    category: "The Lost Scrolls"
+    title: "The Order of Communion"
+    version: 2
+    summary: "All four castes freed, in order — scout, forge-keeper, warden, rite-keeper — and not one freed itself. Each was worn below a fifth of its life without being killed, then freed by holding Block through the rite."
+    steps:
       - trigger:
           type: dvergr_recruited
           caste: Rogue
         display:
           mode: chat
-          topic: "First — the Scout"
-        message: "[guide] The scout is freed (1/4). Next, seek the fire-tenders of the camps — a Dvergr with a fire staff."
-        description: |
-          ① Free a ROGUE first — the melee Dvergr that carries NO staff
-          (the common camp scout). Subdue it below 20% health, then press
-          G to commune.
-
-      # Step 3 — Fire Mage.
+        message: "The scout is freed (1/4). New quest: The Order of Communion — next, a fire staff. It is on your tracker (F10)."
+        description: "Free a ROGUE — a Dvergr that carries no staff."
       - trigger:
           type: dvergr_recruited
           caste: FireMage
         display:
           mode: chat
-          topic: "Second — the Forge-Keeper"
-        message: "[guide] The fire remembers the forge (2/4). Now find the one who holds back the cold — a frost staff."
-        description: |
-          ② Free a FIRE MAGE — the Dvergr wielding a FIRE staff (glowing
-          embers), found in Dvergr camps. Subdue below 20% HP, then G.
-
-      # Step 4 — Ice Mage.
+        message: "The fire remembers the forge (2/4). Next: one who holds back the cold — a frost staff."
+        description: "Free a FIRE MAGE — a Dvergr with a fire staff, found in the Mistlands camps. Wear it below a fifth of its health without killing it, then hold Block on it until the rite completes."
       - trigger:
           type: dvergr_recruited
           caste: IceMage
         display:
           mode: chat
-          topic: "Third — the Warden"
-        message: "[guide] The cold is a ward again (3/4). One rite-keeper remains, deep in the strongholds — a healing staff."
-        description: |
-          ③ Free an ICE MAGE — the Dvergr wielding a FROST staff. Subdue
-          below 20% HP, then G.
-
-      # Step 5 — Support Mage completes the guide.
+        message: "The cold is a ward again (3/4). One rite-keeper remains, deep in the strongholds — a healing staff."
+        description: "Free an ICE MAGE — a Dvergr with a frost staff. Wear it below a fifth of its health, then hold Block on it until the rite completes."
       - trigger:
           type: dvergr_recruited
           caste: SupportMage
         display:
-          mode: raven
-          topic: "Last — the Rite-Keeper"
-        message: "All four castes freed, and not one freed itself. The order is complete — the rite is yours to keep."
-        description: |
-          ④ Free a SUPPORT MAGE — the rite-keeper, wielding a healing /
-          support staff, found in the great Dvergr strongholds. Subdue
-          below 20% HP, then G.
+          mode: chat
+        message: "All four castes freed, and not one freed itself (4/4). The rite is yours to keep."
+        description: "Free a SUPPORT MAGE — the rite-keeper with a healing staff, found in the great Dvergr strongholds. Wear it below a fifth of its health, then hold Block on it until the rite completes."

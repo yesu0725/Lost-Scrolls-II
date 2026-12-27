@@ -7,6 +7,23 @@ marked passed** — assume "unverified in a live session" otherwise.
 
 ---
 
+## 0.12.2 — fixes, built against Valheim 1.0.32  ⏳ in-game test pending
+
+- **F7 and F8 panels empty.** Unity 6 will not create a copy directly under a parent that
+  survives scene loads; `UiClone` creates it first and moves it in.
+- **Harvest with the crop left standing.** A farmer now takes ownership of a crop on one
+  work tick and harvests it on a later one, so the pick is recorded for everyone.
+- **Ore and fuel lost.** Stations are fed through vanilla's own RPCs.
+- **Ingredient lost on a refused cook or brew.** The staged item returns to the chest.
+- **Server checks.** The server takes player names from the connection, and clients act on
+  server messages only when they come from the server (`Integration/RpcTrust.cs`).
+- Story and reward YAMLs in [`guidance/`](../guidance/) revised.
+
+To test with two players on a dedicated server: farm, smelter, kiln, iron cooking station,
+oven, fermenter, F7 and F8, a staked duel, a tournament entry and payout, a bounty.
+
+---
+
 ## The storage panel could only be dragged into the top half — released 0.12.1 (2026-09-10)  ✅ VERIFIED
 
 Reported from live play: the chest/companion-pack window would not go into the lower

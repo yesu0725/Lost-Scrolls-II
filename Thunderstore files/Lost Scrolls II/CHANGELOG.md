@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.12.2
+
+*In-game test pending.* Built against Valheim 1.0.32. **Update the server and every
+player together.**
+
+- **Fixed: the tournament panel (F7) and bounty board (F8) could open empty**, with no
+  text or buttons.
+- **Fixed: farming companions in multiplayer** could store a harvest while the crop stayed
+  in the ground. A farmer may now take one extra work round before it picks.
+- **Fixed: ore, coal and cooking fuel could vanish** when a companion loaded a station in
+  multiplayer.
+- **Fixed: a cook or brewer could swallow an ingredient** the station did not accept. It
+  now goes back into the chest.
+- **Server checks tightened** for tournaments, duel invites, bounties and payouts.
+
 ## 0.12.1
 
 **Fixed: the chest/storage window could only be dragged into the top half of the

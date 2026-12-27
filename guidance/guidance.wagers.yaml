@@ -58,14 +58,17 @@ guidances:
     category: Tournaments
     title: "Staking a Companion"
     version: 1
-    requires: [ls_companion_commands]
+    # Moved off `dvergr_recruited` (2026-10-02): it fired on a player's FIRST recruit, on
+    # top of four other pages. Entering a first tournament is when staking matters.
+    # ls_tourney_joined fires on the same event but is a chat line, so this raven is the
+    # only popup. Raven text trimmed to fit the panel; the full page is the summary.
     trigger:
-      type: dvergr_recruited
+      type: dvergr_tournament_joined
     display:
       mode: raven
       topic: "Staking a Companion"
-    message: "Anyone can put a companion on the line. Seal it into a Communion Totem first (at an Incinerator, or in the field with a Dead Raiser and a Wisp), then press [F7]. There you can open a tournament — one Coin tournament and one Valcoin tournament may run at a time — or post a duel invite that any player can accept by matching your stake. Opening a tournament also pays your own entry; the bracket is a fixed four players and starts by itself the moment it fills. If it never fills, every stake and totem comes back. Duels are fought where YOU choose: meet your opponent anywhere you like, both press Ready to Fight, and your companions are summoned beside you at full health to settle it. The winner of a duel invite takes both stakes; the tournament champion takes the purse."
-    summary: "Seal a companion into a totem, press [F7], then open or enter a staked tournament (fixed 4 players) or post a duel invite. You and your opponent pick where each duel happens — both press Ready to Fight. Unfilled tournaments refund everything."
+    message: "Anyone can put a companion on the line. Seal it into a Communion Totem, then press [F7]: open a staked tournament (a fixed four players; it starts the moment it fills, and refunds everything if it never does) or post a duel invite that any player can accept by matching your stake. You choose where a duel is fought — meet anywhere, both press Ready to Fight, and your companions are summoned at full health. The winner takes both stakes. The full detail is in your Quest Log (F3)."
+    summary: "Anyone can put a companion on the line. Seal it into a Communion Totem first (at an Incinerator, or in the field with a Dead Raiser and a Wisp), then press [F7]. There you can open a tournament — one Coin tournament and one Valcoin tournament may run at a time — or post a duel invite that any player can accept by matching your stake. Opening a tournament also pays your own entry; the bracket is a fixed four players and starts by itself the moment it fills. If it never fills, every stake and totem comes back. Duels are fought where YOU choose: meet your opponent anywhere you like, both press Ready to Fight, and your companions are summoned beside you at full health to settle it. The winner of a duel invite takes both stakes; the tournament champion takes the purse."
 
   # -------------------------------------------------------------------
   # The Valcoin champion's purse. The ONLY reward here is the quest-key

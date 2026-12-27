@@ -36,11 +36,14 @@ guidances:
     category: Tournaments
     title: "Entering a Tournament"
     version: 1
+    # Moved off `dvergr_recruited` (2026-10-02) — it fired, with four other pages, on a
+    # player's first recruit. A first duel won is when tournaments become interesting;
+    # ls_ladder_intro (a raven) shares the event, and this is its only panel.
     requires: [ls_companion_commands]
     trigger:
-      type: dvergr_recruited
+      type: dvergr_duel_won
     display:
-      mode: raven
+      mode: rune
       topic: "Entering a Tournament"
     message: "Companions can compete in server tournaments. First seal your companion into a Communion Totem (at an Incinerator), then press [F7] to open the Tournament panel. While registration is open, choose Lock Totem → Enter to submit your companion — the totem is held safely until the event (some tournaments require a specific companion level). When the host activates your round, your companion is summoned at your side, fully healed, and fights its assigned opponent automatically — win to advance. Use View Bracket on the panel to see the pairings, companion levels and the live standings; your totem is returned when the tournament ends. (Default key — rebindable in the config.)"
     summary: "Seal your companion into a Communion Totem, press [F7], and choose Lock Totem → Enter. Your companion is auto-summoned (full HP) for each match. View Bracket shows pairings, levels and standings; your totem comes back at the end."
@@ -56,11 +59,11 @@ guidances:
     cooldown: 5
     trigger:
       type: dvergr_tournament_joined
+    # chat (was raven): `once: false`, so it fires on EVERY entry — a raven each time was
+    # heavy — and on the first entry the wager guide's raven shares the event.
     display:
-      mode: raven
-      topic: "Entered the Tournament"
-    message: "You're entered — your companion's Communion Totem is locked in and held safely until the event. Open the Tournament panel ([F7]) and choose View Bracket to follow the field, companion levels and the live standings. When the host activates your round, your companion is summoned beside you at full health and fights its match automatically. Win to advance; the last standing is champion."
-    summary: "You're in. Your totem is held safely. Open [F7] → View Bracket for the field and standings. Your companion is auto-summoned at full HP when your round starts — win to advance."
+      mode: chat
+    message: "You're entered — your companion's totem is held until the event. [F7] → View Bracket to follow the field. When your round starts, your companion is summoned at full health and fights on its own."
 
   # -------------------------------------------------------------------
   # Pairing — announced to both players when a round's match is set.
@@ -76,7 +79,10 @@ guidances:
     display:
       mode: message
       position: Center
-    message: "Round {round}: you face {opponent}! Your companion is summoned to duel when the host starts the round — press [F7] → View Bracket for the draw and standings."
+    # Kept to one toast-sized line. This entry is `once: false`, so it never lists in the
+    # Codex — the centre toast is its ONLY surface, and it fades. The fuller explanation
+    # (companion auto-summoned when the host starts the round) lives in ls_tourney_howto.
+    message: "Round {round}: you face {opponent}! Press [F7] → View Bracket for the draw."
 
   # -------------------------------------------------------------------
   # Champion — the centrepiece prize. Fires for the winner only.

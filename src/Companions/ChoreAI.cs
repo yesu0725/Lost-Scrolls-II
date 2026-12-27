@@ -1135,6 +1135,10 @@ namespace LostScrollsII.Companions
             var containers = ChoreStorage.Nearby(station.transform.position, OwnerId);
             bool anyContainer = containers.Count > 0;
 
+            // Ore and fuel go in through vanilla's own RPCs, which run on the
+            // station's owner. An unowned station would ignore them.
+            if (!station.m_nview.HasOwner()) station.m_nview.ClaimOwnership();
+
             foreach (var container in containers)
             {
                 var sourceInventory = container.GetInventory();
@@ -1152,8 +1156,7 @@ namespace LostScrollsII.Companions
                         {
                             OpenChest(container);
                             FaceToward(station.transform.position);
-                            station.SetFuel(station.GetFuel() + 1f);
-                            PlayEffects(station.m_fuelAddedEffects, station.transform);
+                            station.m_nview.InvokeRPC("RPC_AddFuel"); // plays its own effects
                             needsFuel = false;
                             fuelMissing = false;
                         }
@@ -1167,8 +1170,7 @@ namespace LostScrollsII.Companions
                         {
                             OpenChest(container);
                             FaceToward(station.transform.position);
-                            station.QueueOre(prefabName, false);
-                            PlayEffects(station.m_oreAddedEffects, station.transform);
+                            station.m_nview.InvokeRPC("RPC_AddOre", prefabName, item.m_cheated);
                             needsOre = false;
                             oreMissing = false;
                         }
@@ -1236,6 +1238,7 @@ namespace LostScrollsII.Companions
             int armful = PlantBlockSide() * PlantBlockSide();
             int picked = 0;
             Vector3 lastPick = center;
+            var justClaimed = new HashSet<Pickable>();
 
             foreach (var hit in Physics.OverlapSphere(center, WorkRadius))
             {
@@ -1255,6 +1258,16 @@ namespace LostScrollsII.Companions
                 int amount = Mathf.Max(1, p.m_amount);
                 if (prefab == null) continue;
 
+                // Only the crop's owner can record a pick; from anyone else the
+                // crop stays standing and is harvested again. So take ownership
+                // on one tick and harvest on a later one, by which time the claim
+                // has reached the other players and their own picks reach us.
+                var view = p.GetComponent<ZNetView>();
+                if (view == null || !view.IsValid()) continue;
+                if (!view.IsOwner()) { view.ClaimOwnership(); justClaimed.Add(p); continue; }
+                if (justClaimed.Contains(p)) continue; // second collider, same tick
+                if (view.GetZDO().GetBool(ZDOVars.s_picked)) continue;
+
                 var bin = StoreProduct(prefab, amount, p.transform.position);
                 if (bin == null)
                 {
@@ -1264,7 +1277,8 @@ namespace LostScrollsII.Companions
                     break;
                 }
 
-                p.SetPicked(true);
+                p.SetPicked(true); // destroys a one-off crop outright
+                if (view.IsValid()) view.InvokeRPC(ZNetView.Everybody, "RPC_SetPicked", true);
                 OpenChest(bin);
                 PlayEffects(p.m_pickEffector, null, p.transform.position);
                 lastPick = p.transform.position;
@@ -2062,6 +2076,31 @@ namespace LostScrollsII.Companions
             return false;
         }
 
+        // Moves one item from a chest into the ally's own inventory and offers it
+        // to a station. If the station does not take it (it refuses, or answers
+        // "handled" without consuming it) the item goes back into the chest.
+        private bool StageAndUse(Inventory chest, ItemDrop.ItemData item, System.Func<ItemDrop.ItemData, bool> use)
+        {
+            var pack = _humanoid.GetInventory();
+            var name = item.m_shared.m_name;
+            int before = pack.CountItems(name, -1, false);
+
+            var moved = item.Clone();
+            moved.m_stack = 1;
+            var back = item.Clone();
+            back.m_stack = 1;
+            if (!chest.RemoveItem(item, 1)) return false;
+
+            bool added = pack.AddItem(moved);
+            bool used = added && use(moved);
+            if (added && used && pack.CountItems(name, -1, false) <= before) return true;
+
+            if (added && pack.CountItems(name, -1, false) > before) pack.RemoveItem(name, 1, -1, false);
+            else if (added) return used; // gone from the pack already: not ours to restore
+            chest.AddItem(back);
+            return false;
+        }
+
         // ---- Provisioning: Fermenter ----------------------------------------
 
         private bool ServiceFermenter(Fermenter fermenter)
@@ -2093,18 +2132,11 @@ namespace LostScrollsII.Companions
                 var name = item.m_dropPrefab != null ? item.m_dropPrefab.name : null;
                 if (name == null || !fermenter.IsItemAllowed(item)) continue;
 
-                // Mirror the smelter pattern: stage the item in the companion's
-                // own inventory, then hand it to the station's add method. The
-                // staging is REQUIRED here (unlike the smelter's QueueOre) because
-                // Fermenter.AddItem consumes the item from the user's inventory.
+                // Fermenter.AddItem consumes the item from the user's inventory,
+                // so it is staged in the ally's own first (see StageAndUse).
                 ChoreStorage.ClaimForWrite(brewChest);
-                if (chest.RemoveItem(item, 1))
-                {
-                    var moved = item.Clone();
-                    moved.m_stack = 1;
-                    _humanoid.GetInventory().AddItem(moved);
-                    if (fermenter.AddItem(_humanoid, moved)) { ClearSpeech(); return true; }
-                }
+                if (!fermenter.m_nview.HasOwner()) fermenter.m_nview.ClaimOwnership();
+                if (StageAndUse(chest, item, moved => fermenter.AddItem(_humanoid, moved))) { ClearSpeech(); return true; }
             }
 
             Say("I have nothing to brew!");
@@ -2153,7 +2185,8 @@ namespace LostScrollsII.Companions
                         ChoreStorage.ClaimForWrite(fuelContainer);
                         if (fuelChest.RemoveItem(item, 1))
                         {
-                            cooker.SetFuel(cooker.GetFuel() + 1f);
+                            if (!cooker.m_nview.HasOwner()) cooker.m_nview.ClaimOwnership();
+                            cooker.m_nview.InvokeRPC("RPC_AddFuel");
                             ClearSpeech();
                             return true;
                         }
@@ -2182,16 +2215,10 @@ namespace LostScrollsII.Companions
                 var name = item.m_dropPrefab != null ? item.m_dropPrefab.name : null;
                 if (name == null || cooker.GetItemConversion(name) == null) continue;
 
-                // Staging is REQUIRED here: CookingStation.CookItem consumes the
-                // item from the user's inventory.
+                // CookingStation.CookItem consumes the item from the user's
+                // inventory, so it is staged in the ally's own first.
                 ChoreStorage.ClaimForWrite(cookChest);
-                if (chest.RemoveItem(item, 1))
-                {
-                    var moved = item.Clone();
-                    moved.m_stack = 1;
-                    _humanoid.GetInventory().AddItem(moved);
-                    if (cooker.CookItem(_humanoid, moved)) { ClearSpeech(); return true; }
-                }
+                if (StageAndUse(chest, item, moved => cooker.CookItem(_humanoid, moved))) { ClearSpeech(); return true; }
             }
 
             Say("I have nothing to cook!");

@@ -197,7 +197,7 @@ namespace LostScrollsII.Companions
 
         private TMP_Text CloneText(Transform parent, Vector2 anchoredPos, Vector2 size)
         {
-            var clone = Instantiate(_textSource.gameObject, parent);
+            var clone = UiClone.Under(_textSource.gameObject, parent);
             clone.name = "Text";
             var rt = clone.GetComponent<RectTransform>();
             rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
@@ -213,7 +213,7 @@ namespace LostScrollsII.Companions
         private GameObject AddButton(string label, Vector2 anchoredPos, System.Action onClick, Vector2? size = null)
         {
             if (_buttonSource == null || _root == null) return null;
-            var clone = Instantiate(_buttonSource.gameObject, _root.transform.GetChild(0)); // into the panel
+            var clone = UiClone.Under(_buttonSource.gameObject, _root.transform.GetChild(0)); // into the panel
             clone.name = "Btn_" + label;
             var rt = clone.GetComponent<RectTransform>();
             rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
