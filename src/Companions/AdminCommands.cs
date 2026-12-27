@@ -274,6 +274,21 @@ namespace LostScrollsII.Patches
                 invite, optionsFetcher: () => new List<string> { "post", "accept", "ready", "withdraw", "list" });
 
             // de_champions — list the Hall of Champions (host/server reads the file).
+            // Player: ask for anything the server is holding (docs/Claim-Box.md).
+            // Also works from chat as /de_claim.
+            new Terminal.ConsoleCommand("de_claim", "- collect returned totems, coins and prizes held for you", args =>
+            {
+                if (Player.m_localPlayer == null) { args.Context.AddString("No local player."); return; }
+                Claims.ClaimSync.Request(true);
+                args.Context.AddString("Asking the server what is waiting for you...");
+            });
+
+            // Admin: the server re-checks the admin list before answering.
+            new Terminal.ConsoleCommand("de_claim_list", "- (admin) list items waiting to be claimed", args =>
+            {
+                Ranking.LeaderboardSync.SendAdminCommand("claims");
+            });
+
             new Terminal.ConsoleCommand("de_champions", "- list past tournament champions", args =>
             {
                 var champs = Ranking.TournamentService.LoadChampions();
@@ -640,6 +655,13 @@ namespace LostScrollsII.Patches
                 return;
             }
 
+            if (Claims.MatchEscrow.IsEscrowed(comp))
+            {
+                if (paid > 0) Economy.Wager.GiveCoins(player, paid);
+                args.Context.AddString(Claims.MatchEscrow.SwornMessage);
+                return;
+            }
+
             string id = comp.EnsureCompanionId();
             var rec = Ranking.LeaderboardStore.Find(id);
             int seed1 = rec != null ? rec.rating : Ranking.Rating.StartRating;
@@ -709,6 +731,8 @@ namespace LostScrollsII.Patches
             if (comp == null) { args.Context.AddString("Hover the companion you want to stake, then run the command."); return false; }
             if (!comp.IsOwner(player)) { args.Context.AddString("That companion isn't yours."); return false; }
 
+            if (Claims.MatchEscrow.IsEscrowed(comp)) { args.Context.AddString(Claims.MatchEscrow.SwornMessage); return false; }
+
             var totem = TotemConversionService.CreateTotem(comp);
             if (totem == null) { args.Context.AddString("Could not seal that companion (missing totem prefab)."); return false; }
 
@@ -735,7 +759,7 @@ namespace LostScrollsII.Patches
                 if (c == null || c.OwnerId != ownerId) continue;
                 if (c.Stance != CompanionStance.Follow) continue;
                 if (chr.GetComponent<ChoreAI>()?.IsAssigned == true) continue;
-                if (c.InAnyDuelMode || c.IsFeral) continue;
+                if (c.InAnyDuelMode || c.IsFeral || Claims.MatchEscrow.IsEscrowed(c)) continue;
                 team.Add(c);
             }
             team.Sort((a, b) => Vector3.Distance(player.transform.position, a.transform.position)

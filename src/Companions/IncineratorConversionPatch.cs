@@ -52,7 +52,14 @@ namespace LostScrollsII.Patches
             if (wispCount <= 0) return true; // no wisps -> normal incineration
 
             var followers = GatherFollowers(player, __instance.transform.position);
-            if (followers.Count == 0) return true; // no companions to seal -> normal incineration
+            if (followers.Count == 0)
+            {
+                // Do not burn the wisps meant for a companion that is in a match.
+                if (!SwornNearby(player, __instance.transform.position)) return true;
+                player.Message(MessageHud.MessageType.Center, Claims.MatchEscrow.SwornMessage);
+                __result = true;
+                return false;
+            }
 
             // Take over. __result true so the Switch plays the player's use feedback.
             __result = true;
@@ -68,7 +75,7 @@ namespace LostScrollsII.Patches
             var list = new List<DvergrCompanion>();
             foreach (var c in DvergrCompanion.All)
             {
-                if (c == null || !c.IsOwner(player)) continue;
+                if (c == null || !c.IsOwner(player) || Claims.MatchEscrow.IsEscrowed(c)) continue;
                 if (c.Stance != CompanionStance.Follow || c.ChoreActive || c.DuelMode) continue;
                 var ch = c.GetComponent<Character>();
                 if (ch == null || ch.IsDead()) continue;
@@ -78,6 +85,14 @@ namespace LostScrollsII.Patches
             list.Sort((a, b) => Vector3.Distance(origin, a.transform.position)
                 .CompareTo(Vector3.Distance(origin, b.transform.position)));
             return list;
+        }
+
+        private static bool SwornNearby(Player player, Vector3 origin)
+        {
+            foreach (var c in DvergrCompanion.All)
+                if (c != null && c.IsOwner(player) && Claims.MatchEscrow.IsEscrowed(c)
+                    && Vector3.Distance(origin, c.transform.position) <= GatherRange) return true;
+            return false;
         }
 
         private static IEnumerator SealRitual(Incinerator inc, Player player, string wispName)

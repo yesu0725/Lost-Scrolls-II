@@ -132,6 +132,11 @@ namespace LostScrollsII.Ranking
             catch (Exception e) { Plugin.Log.LogWarning($"[tourney] serializer self-test threw: {e}"); }
         }
 
+        // False on a pure client until this session's first snapshot.
+        private static bool _received;
+        public static bool HaveSnapshot => _received || (ZNet.instance != null && ZNet.instance.IsServer());
+        public static void EndSession() { _received = false; _snapshot = new TournamentBook(); }
+
         public static void ApplySnapshot(string json)
         {
             try
@@ -145,6 +150,7 @@ namespace LostScrollsII.Ranking
                     if (t.matches == null) t.matches = new List<TournamentMatch>();
                 }
                 _snapshot = b;
+                _received = true;
             }
             catch (Exception e) { Plugin.Log.LogWarning($"[tourney] snapshot apply failed: {e.Message}"); }
         }
@@ -347,6 +353,7 @@ namespace LostScrollsII.Ranking
                     totemPayload = totemPayload ?? string.Empty,
                     teamPayloads = teamPayloads ?? new List<string>(),
                     feePaid = feePaid,
+                    escrowId = Claims.ClaimSync.NewId(),
                 });
                 Save();
                 Broadcast();
@@ -399,15 +406,15 @@ namespace LostScrollsII.Ranking
         // escrowed payloads to hand back (empty if nothing to withdraw); any stake
         // they paid is refunded at the same time, which is what makes "withdraw
         // your Dvergr and get your coins back" one action rather than two.
-        public static List<string> Withdraw(string key, long ownerId, out string status)
+        public static void Withdraw(string key, long ownerId, out string status)
         {
             status = "no tournament is accepting entries.";
             var s = Live(key);
-            if (s == null || !s.active || s.phase != "registration") return new List<string>();
+            if (s == null || !s.active || s.phase != "registration") return;
             var ent = s.entrants.FirstOrDefault(e => e.ownerId == ownerId);
-            if (ent == null) { status = "you have no entry to withdraw."; return new List<string>(); }
+            if (ent == null) { status = "you have no entry to withdraw."; return; }
 
-            var payloads = PayloadsOf(ent);
+            ReturnEscrow(s, ent, "withdrew from the tournament");
             s.entrants.Remove(ent);
             RefundEntrant(s, ent, "withdrew from the tournament");
             Save();
@@ -415,24 +422,23 @@ namespace LostScrollsII.Ranking
             status = ent.feePaid > 0
                 ? $"Withdrew '{ent.label}'. Your companion totem and {ent.feePaid} {Wager.Display(Wager.Parse(s.currency))} are returned."
                 : $"Withdrew '{ent.label}'. Your companion totem is returned.";
-            return payloads;
         }
 
         // Admin releases a specific entrant (by id or owner name), returning its
         // escrowed totem(s). Allowed in registration (removes the entry) or while
         // running (forfeits + frees the totem). Returns the payloads + the owner id.
-        public static List<string> ReleaseEntrant(string key, string idOrName, out long ownerId, out string status)
+        public static void ReleaseEntrant(string key, string idOrName, out string status)
         {
-            ownerId = 0L; status = "no tournament is running.";
+            status = "no tournament is running.";
             var s = Live(key);
-            if (s == null || !s.active) return new List<string>();
+            if (s == null || !s.active) return;
             var ent = s.entrants.FirstOrDefault(e =>
                 e.entrantId == idOrName || string.Equals(e.ownerName, idOrName, StringComparison.OrdinalIgnoreCase)
                 || string.Equals(e.label, idOrName, StringComparison.OrdinalIgnoreCase));
-            if (ent == null) { status = $"no entrant '{idOrName}'."; return new List<string>(); }
+            if (ent == null) { status = $"no entrant '{idOrName}'."; return; }
 
-            ownerId = ent.ownerId;
-            var payloads = PayloadsOf(ent);
+            // Recorded before anything below saves the bracket.
+            ReturnEscrow(s, ent, "released from the tournament");
 
             if (s.phase == "registration")
             {
@@ -462,26 +468,37 @@ namespace LostScrollsII.Ranking
             Save();
             Broadcast();
             status = $"Released '{ent.label}' — totem returned to {ent.ownerName}.";
-            return payloads;
         }
 
-        // Every still-escrowed payload in one tournament keyed by owner id — used to
-        // return all totems when it ends or is cancelled.
-        public static Dictionary<long, List<string>> DrainAllEscrow(string key)
+        // Stable per deposit. Entries saved by an older build have no escrow id.
+        public static string EscrowId(TournamentState s, TournamentEntrant e)
+            => !string.IsNullOrEmpty(e.escrowId) ? e.escrowId : $"entry|{s.key}|{s.openedTicks}|{e.entrantId}";
+
+        // Put one entrant's totem(s) in the claim box. The caller saves the bracket
+        // afterwards: a crash in between records them again under the same ids.
+        private static void ReturnEscrow(TournamentState s, TournamentEntrant e, string reason)
         {
-            var byOwner = new Dictionary<long, List<string>>();
-            var s = Live(key);
-            if (s == null) return byOwner;
+            var payloads = PayloadsOf(e);
+            if (payloads.Count == 0) return;
+            var escrowId = EscrowId(s, e);
+            var live = Claims.MatchEscrow.Find(escrowId);
+            payloads = Claims.MatchEscrow.Refresh(payloads, live);
+            for (int i = 0; i < payloads.Count; i++)
+                Claims.ClaimSync.AddTotem($"totem|{escrowId}|{i}", e.ownerId, e.ownerName, payloads[i], reason);
+            // Recorded first, removed second; the sweep covers a stop in between.
+            if (Claims.ClaimSync.IsReturned(escrowId)) Claims.MatchEscrow.Remove(live);
+        }
+
+        // Every still-escrowed totem in one tournament, when it ends or is cancelled.
+        private static void ReturnAllEscrow(TournamentState s, string reason)
+        {
+            if (s == null) return;
             foreach (var e in s.entrants)
             {
-                var payloads = PayloadsOf(e);
-                if (payloads.Count == 0) continue;
-                if (!byOwner.TryGetValue(e.ownerId, out var list)) { list = new List<string>(); byOwner[e.ownerId] = list; }
-                list.AddRange(payloads);
+                ReturnEscrow(s, e, reason);
                 e.totemPayload = string.Empty;
                 e.teamPayloads = new List<string>();
             }
-            return byOwner;
         }
 
         public static string Begin(string key)
@@ -520,7 +537,7 @@ namespace LostScrollsII.Ranking
 
             // Hand every still-escrowed companion totem back to its owner, and
             // refund every stake — a cancelled event must cost nobody anything.
-            LeaderboardSync.ReturnEscrowToOwners(DrainAllEscrow(key));
+            ReturnAllEscrow(s, "the tournament was cancelled");
             RefundEveryone(s, "the tournament was cancelled");
 
             var label = Label(s);
@@ -577,7 +594,7 @@ namespace LostScrollsII.Ranking
             Save();
             Broadcast();
             return summoned == 0
-                ? "No pairings to activate this round."
+                ? "No pairings to activate this round (both owners must be online with 0.13.0 or newer)."
                 : $"Activated {summoned} match(es) — companions summoned to duel.";
         }
 
@@ -606,10 +623,12 @@ namespace LostScrollsII.Ranking
 
                 if (m.aReady && m.bReady)
                 {
-                    ActivateMatch(s, m);
+                    bool started = ActivateMatch(s, m);
                     Save();
                     Broadcast();
-                    return "Both fighters are ready — the duel begins!";
+                    return started
+                        ? "Both fighters are ready — the duel begins!"
+                        : "Both must be online with Lost Scrolls II 0.13.0 or newer — press Ready again.";
                 }
 
                 var other = s.Find(isA ? m.bId : m.aId);
@@ -628,23 +647,48 @@ namespace LostScrollsII.Ranking
             var b = s.Find(m.bId);
             if (a == null || b == null) return false;
 
+            if (!Claims.ClaimSync.CanSummon(a.ownerId) || !Claims.ClaimSync.CanSummon(b.ownerId)) return false;
+            if (Claims.ClaimSync.IsReturned(EscrowId(s, a)) || Claims.ClaimSync.IsReturned(EscrowId(s, b))) return false;
+
             m.activated = true;
-            LeaderboardSync.SummonForMatch(a.ownerId, a.entrantId, s.mode, b.entrantId, b.label, s.currentRound, PayloadsOf(a));
-            LeaderboardSync.SummonForMatch(b.ownerId, b.entrantId, s.mode, a.entrantId, a.label, s.currentRound, PayloadsOf(b));
+            Recall(s, a);
+            Recall(s, b);
+            LeaderboardSync.SummonForMatch(a.ownerId, a.entrantId, s.mode, b.entrantId, b.label, s.currentRound, PayloadsOf(a),
+                escrowId: EscrowId(s, a));
+            LeaderboardSync.SummonForMatch(b.ownerId, b.entrantId, s.mode, a.entrantId, a.label, s.currentRound, PayloadsOf(b),
+                escrowId: EscrowId(s, b));
 
             Announce($"🥊 **Round {s.currentRound} — the duel is on:** {a.label} ({a.ownerName}) vs {b.label} ({b.ownerName}) " +
                      $"in the {Label(s)}.");
             return true;
         }
 
+        // Fold in and remove a stand-in still out from an earlier round, so a new
+        // summon never makes a second one.
+        private static void Recall(TournamentState s, TournamentEntrant e)
+        {
+            var live = Claims.MatchEscrow.Find(EscrowId(s, e));
+            if (live.Count == 0) return;
+            var fresh = Claims.MatchEscrow.Refresh(PayloadsOf(e), live);
+            if (s.mode == "party") e.teamPayloads = fresh;
+            else if (fresh.Count > 0) e.totemPayload = fresh[0];
+            Claims.MatchEscrow.Remove(live);
+        }
+
         // Updates an entrant's escrow after a match (winner reseals leveled-up state).
-        public static void UpdateEscrow(string entrantId, List<string> payloads)
+        public static void UpdateEscrow(string entrantId, List<string> payloads, string escrowId, long senderId)
         {
             var s = LiveForEntrant(entrantId);
             var e = s?.Find(entrantId);
             if (e == null || payloads == null || payloads.Count == 0) return;
-            if (s.mode == "party") e.teamPayloads = payloads;
-            else e.totemPayload = payloads[0];
+            if (senderId != 0L && senderId != e.ownerId) return;
+            var held = EscrowId(s, e);
+            if (!string.IsNullOrEmpty(escrowId) && escrowId != held) return;   // stale stand-in
+            var merged = Claims.EscrowRules.Merge(PayloadsOf(e), payloads, Claims.MatchEscrow.CompanionIdOf,
+                id => Claims.ClaimSync.Died(held, id));
+            if (merged.Count == 0) return;
+            if (s.mode == "party") e.teamPayloads = merged;
+            else e.totemPayload = merged[0];
             Save();
             Plugin.Log.LogInfo($"[tourney] escrow updated for '{e.label}' ({payloads.Count} totem(s)).");
         }
@@ -701,7 +745,9 @@ namespace LostScrollsII.Ranking
                 var since = DateTime.UtcNow - new DateTime(s.completedTicks, DateTimeKind.Utc);
                 if (since.TotalSeconds < CompletionGraceSeconds) continue;
 
-                LeaderboardSync.ReturnEscrowToOwners(DrainAllEscrow(s.key));
+                // Covers a crash between completing and recording the purse.
+                if (s.prizePending) PayChampion(s, s.Find(s.championId));
+                ReturnAllEscrow(s, "tournament finished");
                 s.completedTicks = 0;
 
                 // A finished wagered event frees its slot so the next one can be
@@ -725,7 +771,7 @@ namespace LostScrollsII.Ranking
                 Plugin.Log.LogInfo($"[tourney] '{s.key}' expired with {s.entrants.Count}/{s.size} entrants — refunding.");
                 Announce($"⌛ The {Label(s)} never filled ({s.entrants.Count}/{s.size}) and has been cancelled. " +
                          "Every stake is refunded and every companion totem returned.");
-                LeaderboardSync.ReturnEscrowToOwners(DrainAllEscrow(s.key));
+                ReturnAllEscrow(s, "the tournament never filled");
                 RefundEveryone(s, "the tournament never filled");
                 Drop(s.key);
                 Save();
@@ -738,7 +784,8 @@ namespace LostScrollsII.Ranking
         private static void RefundEntrant(TournamentState s, TournamentEntrant e, string why)
         {
             if (s == null || e == null || e.feePaid <= 0) return;
-            WagerService.Refund(Wager.Parse(s.currency), e.ownerId, e.ownerName, e.feePaid, why);
+            WagerService.Refund(Wager.Parse(s.currency), e.ownerId, e.ownerName, e.feePaid, why,
+                "fee|" + EscrowId(s, e));
             e.feePaid = 0;
         }
 
@@ -750,7 +797,8 @@ namespace LostScrollsII.Ranking
             foreach (var e in s.entrants) RefundEntrant(s, e, why);
             if (s.hostCredit > 0)
             {
-                WagerService.Refund(Wager.Parse(s.currency), s.hostId, s.hostName, s.hostCredit, why);
+                WagerService.Refund(Wager.Parse(s.currency), s.hostId, s.hostName, s.hostCredit, why,
+                    $"hostfee|{s.key}|{s.openedTicks}");
                 s.hostCredit = 0;
             }
         }
@@ -876,6 +924,8 @@ namespace LostScrollsII.Ranking
             s.championId = championId;
             var champ = s.Find(championId);
             s.championLabel = champ?.label ?? championId;
+            s.completedTicks = DateTime.UtcNow.Ticks;
+            s.prizePending = s.prize > 0 && champ != null;
             Save();
             Broadcast();
 
@@ -896,7 +946,6 @@ namespace LostScrollsII.Ranking
             // here: the winner's client still has to reseal its live companion with
             // the XP it just earned and send that payload back (a 1 Hz pass). Draining
             // now would return the champion a totem holding its pre-final state.
-            s.completedTicks = DateTime.UtcNow.Ticks;
             Save();
             Broadcast();
         }
@@ -908,15 +957,18 @@ namespace LostScrollsII.Ranking
         private static void PayChampion(TournamentState s, TournamentEntrant champ)
         {
             if (s.prize <= 0 || champ == null) return;
+            var claimId = $"champion|{s.key}|{s.openedTicks}";
+            s.prizePending = false;
             var currency = Wager.Parse(s.currency);
             if (currency == WagerCurrency.Coins)
             {
                 WagerService.Pay(WagerCurrency.Coins, champ.ownerId, champ.ownerName, s.prize,
-                    ValcoinBridge.SkuTournamentEntry, "tournament champion");
+                    ValcoinBridge.SkuTournamentEntry, "tournament champion", claimId);
             }
             else if (currency == WagerCurrency.Valcoin)
             {
-                LeaderboardSync.SendTournamentPrize(champ.ownerName, s.currency, s.prize);
+                Claims.ClaimSync.AddPrize(claimId, champ.ownerId, champ.ownerName, s.currency, s.prize,
+                    "tournament champion");
             }
         }
 

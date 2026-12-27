@@ -72,6 +72,11 @@ namespace LostScrollsII.Ranking
 
         public static string SerializeSnapshot() => CompetitiveJson.Write(_board ?? new DuelInviteBoard());
 
+        // False on a pure client until this session's first snapshot.
+        private static bool _received;
+        public static bool HaveSnapshot => _received || (ZNet.instance != null && ZNet.instance.IsServer());
+        public static void EndSession() { _received = false; _snapshot = new DuelInviteBoard(); }
+
         public static void ApplySnapshot(string json)
         {
             try
@@ -79,6 +84,7 @@ namespace LostScrollsII.Ranking
                 var b = CompetitiveJson.ReadInvites(json) ?? new DuelInviteBoard();
                 if (b.invites == null) b.invites = new List<DuelInvite>();
                 _snapshot = b;
+                _received = true;
             }
             catch (Exception e) { Plugin.Log.LogWarning($"[invite] snapshot apply failed: {e.Message}"); }
         }
@@ -134,6 +140,7 @@ namespace LostScrollsII.Ranking
                         hostLevel = level,
                         hostCaste = caste,
                         hostPayload = payload,
+                        hostEscrowId = Claims.ClaimSync.NewId(),
                         createdTicks = DateTime.UtcNow.Ticks,
                     };
                     _board.invites.Add(invite);
@@ -193,6 +200,7 @@ namespace LostScrollsII.Ranking
                     invite.oppLevel = level;
                     invite.oppCaste = caste;
                     invite.oppPayload = payload;
+                    invite.oppEscrowId = Claims.ClaimSync.NewId();
                     Save();
                     Broadcast();
 
@@ -227,6 +235,13 @@ namespace LostScrollsII.Ranking
                 return $"Ready. Waiting for {waitingFor}.";
             }
 
+            if (!Claims.ClaimSync.CanSummon(invite.hostId) || !Claims.ClaimSync.CanSummon(invite.oppId))
+            {
+                Save();
+                Broadcast();
+                return "Both must be online with Lost Scrolls II 0.13.0 or newer — press Ready again.";
+            }
+
             invite.phase = "running";
             Save();
             Broadcast();
@@ -235,10 +250,10 @@ namespace LostScrollsII.Ranking
             // other so a nearby unrelated duel can't be cross-targeted.
             LeaderboardSync.SummonForMatch(invite.hostId, invite.hostEntrantId, "1v1",
                 invite.oppEntrantId, invite.oppLabel, 0, new List<string> { invite.hostPayload },
-                LeaderboardSync.ContextInvite);
+                LeaderboardSync.ContextInvite, EscrowId(invite, true));
             LeaderboardSync.SummonForMatch(invite.oppId, invite.oppEntrantId, "1v1",
                 invite.hostEntrantId, invite.hostLabel, 0, new List<string> { invite.oppPayload },
-                LeaderboardSync.ContextInvite);
+                LeaderboardSync.ContextInvite, EscrowId(invite, false));
 
             ServerGuideBridge.AnnounceDiscord(
                 $"🥊 **The staked duel begins:** {invite.hostLabel} ({invite.hostName}) vs " +
@@ -250,14 +265,13 @@ namespace LostScrollsII.Ranking
         // pulls out of a matched-but-not-started one. Everyone gets their stake and
         // their totem back. Refused once the duel is running — at that point the
         // wager is live and only a result settles it.
-        public static List<KeyValuePair<long, string>> Withdraw(string inviteId, long ownerId, out string status)
+        public static void Withdraw(string inviteId, long ownerId, out string status)
         {
-            var refundPayloads = new List<KeyValuePair<long, string>>();
             status = "that duel invite no longer exists.";
             var invite = _board.Find(inviteId);
-            if (invite == null) return refundPayloads;
-            if (!invite.Involves(ownerId)) { status = "that is not your duel invite."; return refundPayloads; }
-            if (invite.phase == "running") { status = "the duel is already under way — fight it out."; return refundPayloads; }
+            if (invite == null) return;
+            if (!invite.Involves(ownerId)) { status = "that is not your duel invite."; return; }
+            if (invite.phase == "running") { status = "the duel is already under way — fight it out."; return; }
 
             var currency = Wager.Parse(invite.currency);
 
@@ -265,12 +279,12 @@ namespace LostScrollsII.Ranking
             {
                 // The poster pulls out: the whole invite is torn down and BOTH sides
                 // are made whole (the challenger did nothing wrong).
-                if (!string.IsNullOrEmpty(invite.hostPayload)) refundPayloads.Add(new KeyValuePair<long, string>(invite.hostId, invite.hostPayload));
-                WagerService.Refund(currency, invite.hostId, invite.hostName, invite.stake, "withdrew a duel invite");
+                ReturnTotem(invite, true, "withdrew a duel invite");
+                RefundStake(currency, invite, true, "withdrew a duel invite");
                 if (invite.phase == "matched")
                 {
-                    if (!string.IsNullOrEmpty(invite.oppPayload)) refundPayloads.Add(new KeyValuePair<long, string>(invite.oppId, invite.oppPayload));
-                    WagerService.Refund(currency, invite.oppId, invite.oppName, invite.stake, "the poster withdrew");
+                    ReturnTotem(invite, false, "the poster withdrew");
+                    RefundStake(currency, invite, false, "the poster withdrew");
                 }
                 _board.invites.Remove(invite);
                 status = "Duel invite withdrawn — your stake and totem are returned.";
@@ -280,8 +294,8 @@ namespace LostScrollsII.Ranking
             {
                 // The challenger backs out: the invite goes back on the board so
                 // somebody else can take it.
-                if (!string.IsNullOrEmpty(invite.oppPayload)) refundPayloads.Add(new KeyValuePair<long, string>(invite.oppId, invite.oppPayload));
-                WagerService.Refund(currency, invite.oppId, invite.oppName, invite.stake, "backed out of a duel");
+                ReturnTotem(invite, false, "backed out of a duel");
+                RefundStake(currency, invite, false, "backed out of a duel");
                 var name = invite.oppName;
                 invite.phase = "open";
                 invite.oppId = 0L; invite.oppName = ""; invite.oppEntrantId = ""; invite.oppLabel = "";
@@ -293,8 +307,33 @@ namespace LostScrollsII.Ranking
 
             Save();
             Broadcast();
-            return refundPayloads;
         }
+
+        // ---- returns, through the claim box -----------------------------------
+
+        // Stable per deposit. Invites saved by an older build have no escrow id.
+        public static string EscrowId(DuelInvite i, bool host)
+        {
+            var id = host ? i.hostEscrowId : i.oppEscrowId;
+            return !string.IsNullOrEmpty(id) ? id : $"invite|{i.id}|{i.createdTicks}|{(host ? i.hostId : i.oppId)}";
+        }
+
+        private static void ReturnTotem(DuelInvite i, bool host, string reason)
+        {
+            var payload = host ? i.hostPayload : i.oppPayload;
+            if (string.IsNullOrEmpty(payload)) return;
+            var escrowId = EscrowId(i, host);
+            var live = Claims.MatchEscrow.Find(escrowId);
+            payload = Claims.MatchEscrow.Refresh(new List<string> { payload }, live)[0];
+            Claims.ClaimSync.AddTotem("totem|" + escrowId, host ? i.hostId : i.oppId,
+                host ? i.hostName : i.oppName, payload, reason);
+            // Recorded first, removed second; the sweep covers a stop in between.
+            if (Claims.ClaimSync.IsReturned(escrowId)) Claims.MatchEscrow.Remove(live);
+        }
+
+        private static void RefundStake(WagerCurrency currency, DuelInvite i, bool host, string reason)
+            => WagerService.Refund(currency, host ? i.hostId : i.oppId, host ? i.hostName : i.oppName,
+                i.stake, reason, "stake|" + EscrowId(i, host));
 
         // ---- result intake ----------------------------------------------------
 
@@ -320,7 +359,7 @@ namespace LostScrollsII.Ranking
             // not a mint — so it is paid directly rather than through the donations
             // quest table the tournament prize has to use.
             WagerService.Pay(currency, winnerOwner, winnerName, purse,
-                ValcoinBridge.SkuDuelPurse, "won a staked duel");
+                ValcoinBridge.SkuDuelPurse, "won a staked duel", $"purse|{invite.id}|{invite.createdTicks}");
 
             ServerGuideBridge.AnnounceDiscord(
                 $"🏆 **{winnerName}** wins the staked duel — **{winnerLabel}** defeats **{loserLabel}** ({loserName}) " +
@@ -339,11 +378,14 @@ namespace LostScrollsII.Ranking
 
         // A client resealing its companion after an invite duel. Mirrors
         // TournamentService.UpdateEscrow.
-        public static bool UpdateEscrow(string entrantId, List<string> payloads)
+        public static bool UpdateEscrow(string entrantId, List<string> payloads, string escrowId, long senderId)
         {
             if (payloads == null || payloads.Count == 0) return false;
             var invite = _board.ForEntrant(entrantId);
             if (invite == null) return false;
+            bool host = invite.IsHostEntrant(entrantId);
+            if (senderId != 0L && senderId != (host ? invite.hostId : invite.oppId)) return false;
+            if (!string.IsNullOrEmpty(escrowId) && escrowId != EscrowId(invite, host)) return false;
             if (invite.IsHostEntrant(entrantId)) invite.hostPayload = payloads[0];
             else invite.oppPayload = payloads[0];
             Save();
@@ -376,16 +418,8 @@ namespace LostScrollsII.Ranking
                         (DateTime.UtcNow - new DateTime(invite.completedTicks, DateTimeKind.Utc)).TotalSeconds < CompletionGraceSeconds)
                         continue;
 
-                    var byOwner = new Dictionary<long, List<string>>();
-                    void Add(long owner, string payload)
-                    {
-                        if (owner == 0L || string.IsNullOrEmpty(payload)) return;
-                        if (!byOwner.TryGetValue(owner, out var l)) { l = new List<string>(); byOwner[owner] = l; }
-                        l.Add(payload);
-                    }
-                    Add(invite.hostId, invite.hostPayload);
-                    Add(invite.oppId, invite.oppPayload);
-                    LeaderboardSync.ReturnEscrowToOwners(byOwner);
+                    ReturnTotem(invite, true, "staked duel finished");
+                    ReturnTotem(invite, false, "staked duel finished");
                     _board.invites.Remove(invite);
                     dirty = true;
                     continue;
@@ -398,12 +432,8 @@ namespace LostScrollsII.Ranking
                 if (age.TotalMinutes < minutes) continue;
 
                 var currency = Wager.Parse(invite.currency);
-                WagerService.Refund(currency, invite.hostId, invite.hostName, invite.stake, "the duel invite expired");
-                if (!string.IsNullOrEmpty(invite.hostPayload))
-                    LeaderboardSync.ReturnEscrowToOwners(new Dictionary<long, List<string>>
-                    {
-                        { invite.hostId, new List<string> { invite.hostPayload } },
-                    });
+                RefundStake(currency, invite, true, "the duel invite expired");
+                ReturnTotem(invite, true, "the duel invite expired");
                 _board.invites.Remove(invite);
                 dirty = true;
                 ServerGuideBridge.AnnounceDiscord($"⌛ **{invite.hostName}**'s duel invite expired unanswered — stake and totem returned.");

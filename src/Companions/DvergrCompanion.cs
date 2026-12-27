@@ -186,8 +186,9 @@ namespace LostScrollsII.Companions
         // Removes this companion from the world — used when its state is (re)sealed
         // into a tournament escrow totem after a match. Mirrors the incinerator seal
         // despawn (claim ownership so the destroy replicates).
-        public void DespawnToTotem()
+        public void DespawnToTotem(bool allowEscrowed = false)
         {
+            if (!allowEscrowed && Claims.MatchEscrow.IsEscrowed(this)) return;
             // Sealed into a totem: it is genuinely off the map now, which is a
             // different thing from being out of render range (CompanionMapPins).
             CompanionMapPins.Forget(this);
@@ -322,6 +323,7 @@ namespace LostScrollsII.Companions
                 _customName = _znv.GetZDO().GetString(ZdoKeyName, null);
                 _companionId = _znv.GetZDO().GetString(ZdoKeyCompanionId, null);
                 Stance = (CompanionStance)_znv.GetZDO().GetInt(ZdoKeyStance, (int)CompanionStance.Follow);
+                TournamentCombatant.Attach(this, _znv.GetZDO());
 
                 // A chore persisted on the ZDO makes this ally a worker again from
                 // frame one. ChoreAI only resolves the actual station a few frames

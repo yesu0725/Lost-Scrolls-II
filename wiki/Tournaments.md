@@ -20,7 +20,7 @@ For a **party** tournament, up to your maximum party size of totems are locked i
 
 > **Level-gated events.** A host can restrict a tournament to companions of a specific level (for example, a "Level 3 only" bracket). If your companion doesn't match, the entry is turned away — level up or seal a different companion.
 
-> Your companion is safe. The totem is held in escrow, not consumed — it comes back to you on withdraw, if an admin releases it, if the tournament is cancelled, or when the bracket finishes. If your inventory is full when it's returned, it drops at your feet.
+> Your companion is safe. The totem is held in escrow, not consumed — it comes back to you on withdraw, if an admin releases it, if the tournament is cancelled, or when the bracket finishes. If you are offline or your inventory is full, the server holds it for you: it arrives after you spawn and have room, or type `/de_claim` in chat. Coin refunds and prizes are held the same way. Admins can list what is waiting with `/de_claim_list`.
 
 **Changed your mind?** Click **Withdraw** before the bracket begins and your totem is returned immediately.
 

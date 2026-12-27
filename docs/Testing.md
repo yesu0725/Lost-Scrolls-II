@@ -2029,3 +2029,27 @@ Then the specific things 1.0 moved:
 - **Valcoin availability is a server fact** (#25) — a client without the donations mod must not be told Valcoin wagers are unavailable on a server that has it.
 - **Dead Raiser sealing must never eat a companion** (#24) — the totem is the companion. Confirm the full-inventory drop path and that no failure mode consumes the wisp without producing a totem.
 - **Discord de-dup** (#21c) — each duel/party/#1/champion event should post exactly one webhook message; watch for doubles on cross-client resolution.
+
+## 34. Claim box (0.13.0) — not yet run
+
+Dedicated server and two clients. Read the server log for `[claim]` lines.
+
+1. Cancel a staked Coin tournament while an entrant is offline; on login the totem and
+   Coins arrive once. Relog again: nothing more arrives.
+2. Same with a full inventory: a message, nothing on the ground; free slots and they arrive.
+3. Disconnect (kill the client) right after a return; on rejoin it is there exactly once.
+4. Restart the server with items waiting; they are still listed by `/de_claim_list`.
+5. A non-admin running `/de_claim_list` is refused.
+6. Win a staked duel and a tournament; the purse and prize arrive once.
+7. Valcoin refund to an offline player pays on login.
+8. A 0.12.x client with items waiting gets the update notice and receives nothing.
+
+Match companions (still §34):
+
+- Ready a 1v1, both get a companion. Log one owner out, end the event, log back in: one
+  totem arrives, no companion remains.
+- Same, owner online but across the map: companion gone, totem keeps its XP.
+- Relog mid-match with the event still running: companion still there.
+- Restart the server mid-match, then end the event: no companion, one totem.
+- Try the staff, incinerator, a portal and a server portal on a match companion: refused.
+- Opponent on 0.12.x: Ready does not summon.

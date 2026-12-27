@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.13.0
+
+*In-game test pending.* **Update the server and every player together.** Includes the
+0.12.2 fixes below.
+
+- **Fixed: totems, refunds and prizes could be lost** when their owner was offline or
+  disconnected as they were sent. The server now holds them until you receive them. They
+  arrive after you spawn, or type `/de_claim` in chat.
+- **A full inventory no longer drops them on the ground.** They wait until you make room.
+- Valcoin payouts and refunds wait until you are online.
+- A player on an older version is sent nothing; their items wait for the update.
+- **Fixed: a companion summoned for a match could be left behind** after a relog while its
+  totem was also returned. It is now removed, keeping its level and XP.
+- A companion in a match cannot be sealed or taken through portals. Matches need both
+  players on 0.13.0.
+- Admins: `/de_claim_list` shows what is waiting.
+
 ## 0.12.2
 
 *In-game test pending.* Built against Valheim 1.0.32. **Update the server and every

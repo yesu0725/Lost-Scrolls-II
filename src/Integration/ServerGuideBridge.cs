@@ -59,9 +59,10 @@ namespace LostScrollsII.Integration
         // `VC.Q.ls_tournament_prize` key, so the amount lives in that server's
         // valcoin_quests.yaml and never travels from here — the same discipline the
         // bounty Valcoin payout follows. Subject = the currency key.
-        public static void RaiseTournamentPrize(string currency, int amount)
+        // False if nothing was raised, so the claim box keeps the prize waiting.
+        public static bool RaiseTournamentPrize(string currency, int amount)
         {
-            if (!IsLoaded) return;
+            if (!IsLoaded) return false;
             try
             {
                 RaiseSimple("dvergr_tournament_prize", currency ?? string.Empty,
@@ -72,8 +73,13 @@ namespace LostScrollsII.Integration
                         // granted; this just lets the message name a figure.
                         { "bracketSize", amount },
                     });
+                return true;
             }
-            catch (Exception e) { Plugin.Log.LogWarning($"ServerGuide integration (dvergr_tournament_prize) failed: {e}"); }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning($"ServerGuide integration (dvergr_tournament_prize) failed: {e}");
+                return false;
+            }
         }
 
         public static void RaiseRecruited(DvergrCaste caste)

@@ -17,6 +17,22 @@ namespace LostScrollsII.Companions
         // The summon, reseal and despawn are identical for both; only "is my match
         // over?" is looked up in a different place.
         public string Context = Ranking.LeaderboardSync.ContextTournament;
+
+        // The deposit this companion stands in for (also on its ZDO).
+        public string EscrowId;
+
+        // Restore the tag on a companion loaded after a relog or restart.
+        public static void Attach(DvergrCompanion companion, ZDO zdo)
+        {
+            var escrowId = zdo.GetString(Claims.MatchEscrow.KeyEscrow, "");
+            if (string.IsNullOrEmpty(escrowId)) return;
+            var tag = companion.GetComponent<TournamentCombatant>() ?? companion.gameObject.AddComponent<TournamentCombatant>();
+            tag.EscrowId = escrowId;
+            tag.EntrantId = zdo.GetString(Claims.MatchEscrow.KeyEntrant, "");
+            tag.Context = zdo.GetString(Claims.MatchEscrow.KeyContext, Ranking.LeaderboardSync.ContextTournament);
+            tag.Round = zdo.GetInt(Claims.MatchEscrow.KeyRound, 0);
+            tag.Party = zdo.GetBool(Claims.MatchEscrow.KeyParty, false);
+        }
     }
 
     // Client-side driver for the escrow tournament (docs/Tournaments.md — escrow &
@@ -40,9 +56,18 @@ namespace LostScrollsII.Companions
 
         public static void SummonForMatch(Player owner, string entrantId, string mode,
             string opponentEntrantId, string opponentLabel, int round, List<string> payloads,
-            string context = null)
+            string context = null, string escrowId = null)
         {
             if (owner == null || payloads == null || payloads.Count == 0) return;
+
+            // An earlier stand-in for this deposit (already folded into these
+            // payloads by the server) must not outlive the new one.
+            if (!string.IsNullOrEmpty(escrowId))
+                foreach (var old in new List<DvergrCompanion>(DvergrCompanion.All))
+                {
+                    var t = old != null ? old.GetComponent<TournamentCombatant>() : null;
+                    if (t != null && t.EscrowId == escrowId) { t.EscrowId = null; t.EntrantId = null; old.DespawnToTotem(true); }
+                }
 
             bool party = mode == "party";
             long opponentOwner = 0L;
@@ -85,6 +110,8 @@ namespace LostScrollsII.Companions
                 tag.Party = party;
                 tag.Round = round;
                 tag.Context = string.IsNullOrEmpty(context) ? LeaderboardSync.ContextTournament : context;
+                tag.EscrowId = escrowId;
+                Claims.MatchEscrow.Tag(comp, escrowId, entrantId, tag.Context, round, party);
                 i++; summoned++;
             }
 
@@ -122,15 +149,19 @@ namespace LostScrollsII.Companions
         private void ResolveFinishedMatches()
         {
             _byEntrant.Clear();
+            var lp = Player.m_localPlayer;
+            if (lp == null) return;
             foreach (var c in DvergrCompanion.All)
             {
-                if (c == null) continue;
+                // Everyone sees the tag; only the owner's client settles it.
+                if (c == null || c.OwnerId != lp.GetPlayerID()) continue;
                 var tag = c.GetComponent<TournamentCombatant>();
                 if (tag == null || string.IsNullOrEmpty(tag.EntrantId)) continue;
-                if (!_byEntrant.TryGetValue(tag.EntrantId, out var list))
+                var group = tag.EntrantId + "\n" + tag.EscrowId;
+                if (!_byEntrant.TryGetValue(group, out var list))
                 {
                     list = new List<DvergrCompanion>();
-                    _byEntrant[tag.EntrantId] = list;
+                    _byEntrant[group] = list;
                 }
                 list.Add(c);
             }
@@ -138,48 +169,53 @@ namespace LostScrollsII.Companions
 
             foreach (var kv in _byEntrant)
             {
-                var entrantId = kv.Key;
                 var members = kv.Value;
                 var tag0 = members[0].GetComponent<TournamentCombatant>();
+                var entrantId = tag0.EntrantId;
                 int round = tag0?.Round ?? 0;
                 var context = tag0?.Context ?? LeaderboardSync.ContextTournament;
-                if (!MatchDecided(entrantId, round, context)) continue;
+                if (!MatchDecided(entrantId, tag0.EscrowId, round, context)) continue;
 
                 // Reseal all members of this entrant with their current (leveled-up)
                 // state, then despawn them back into escrow.
                 var payloads = new List<string>();
                 foreach (var c in members)
                 {
-                    var totem = TotemConversionService.CreateTotem(c);
+                    var totem = TotemConversionService.CreateTotem(c, true);
                     if (totem != null) payloads.Add(TotemConversionService.SerializePayload(totem));
                 }
-                if (payloads.Count > 0) LeaderboardSync.SendReseal(entrantId, payloads);
-                foreach (var c in members) c.DespawnToTotem();
+                if (payloads.Count > 0) LeaderboardSync.SendReseal(entrantId, payloads, tag0.EscrowId);
+                foreach (var c in members) c.DespawnToTotem(true);
             }
         }
 
         // A summoned entrant is "done" when its event ended, its entry is gone, or
-        // its match now has a winner. Both wagered systems reach this from the same
-        // 1 Hz pass, so the lookup branches on the tag the summon carried.
-        private static bool MatchDecided(string entrantId, int round, string context)
+        // its match now has a winner (EscrowRules.ClientShouldResolve). Both wagered
+        // systems reach this from the same 1 Hz pass.
+        private static bool MatchDecided(string entrantId, string escrowId, int round, string context)
         {
+            bool anyDeposit = string.IsNullOrEmpty(escrowId);
             if (context == LeaderboardSync.ContextInvite)
             {
                 var invite = DuelInviteService.FindByEntrant(entrantId);
-                // Gone from the board, or no longer running (settled/withdrawn) —
-                // either way this companion's work is finished.
-                return invite == null || invite.phase != "running";
+                bool same = invite != null && (anyDeposit
+                    || DuelInviteService.EscrowId(invite, invite.IsHostEntrant(entrantId)) == escrowId);
+                // Running is the only phase with a companion out; anything else is over.
+                return Claims.EscrowRules.ClientShouldResolve(true, DuelInviteService.HaveSnapshot,
+                    invite != null, same, invite != null && invite.phase == "running", true, false);
             }
 
             var s = TournamentService.FindByEntrant(entrantId);
-            if (s == null || !s.active || s.phase != "running") return true;
-            foreach (var m in s.matches)
-            {
-                if (m.round != round) continue;
-                if (m.aId == entrantId || m.bId == entrantId)
-                    return !string.IsNullOrEmpty(m.winnerId);
-            }
-            return true; // no such match anymore
+            var entrant = s?.Find(entrantId);
+            TournamentMatch match = null;
+            if (s != null)
+                foreach (var m in s.matches)
+                    if (m.round == round && (m.aId == entrantId || m.bId == entrantId)) { match = m; break; }
+            return Claims.EscrowRules.ClientShouldResolve(true, TournamentService.HaveSnapshot,
+                entrant != null,
+                entrant != null && (anyDeposit || TournamentService.EscrowId(s, entrant) == escrowId),
+                s != null && s.active && s.phase == "running",
+                match != null, match != null && !string.IsNullOrEmpty(match.winnerId));
         }
     }
 }

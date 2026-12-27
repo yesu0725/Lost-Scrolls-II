@@ -45,7 +45,7 @@ Folder: `Thunderstore files/Lost Scrolls II/`
 
 | File | Purpose |
 |---|---|
-| `manifest.json` | name `Lost_Scrolls_II`, version `0.12.2` |
+| `manifest.json` | name `Lost_Scrolls_II`, version `0.13.0` |
 | `icon.png` | 256×256 RGBA PNG (author-supplied) |
 | `README.md` | Thunderstore listing copy |
 | `CHANGELOG.md` | per-release notes |
@@ -94,7 +94,13 @@ the base package stays gameplay-only exactly as it always was.
 - The story content is no longer versioned alongside a package. `guidance/` is the
   distribution point now; keep it in step with the ServerGuide `examples/` source of truth.
 
-## 0.12.2 — built, in-game test pending  *(do not upload yet)*
+## 0.13.0 — built, in-game test pending  *(do not upload yet)*
+
+`Thunderstore files/Lost_Scrolls_II_0.13.0.zip`. The claim box, plus everything in 0.12.2
+(never uploaded, superseded by this). Checks: [Testing.md](Testing.md) §34. The server and
+every client need 0.13.0. After release, sync `wiki/Tournaments.md` to the GitHub Wiki.
+
+## 0.12.2 — superseded by 0.13.0
 
 `Thunderstore files/Lost_Scrolls_II_0.12.2.zip`. Release notes are in the package
 `CHANGELOG.md`; the in-game checks are listed in [Changelog.md](Changelog.md).

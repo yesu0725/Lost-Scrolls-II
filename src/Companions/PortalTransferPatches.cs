@@ -189,6 +189,7 @@ namespace LostScrollsII.Companions
             var inv = owner.GetInventory();
             if (inv == null) return;
 
+            CompanionTeleport.WarnSworn(owner);
             int stranded = 0;
             foreach (var comp in CompanionTeleport.Followers(owner))
             {

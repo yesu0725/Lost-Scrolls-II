@@ -97,6 +97,7 @@ namespace LostScrollsII.Ranking
             w.Field("openedTicks", s.openedTicks);
             w.Field("hostCredit", s.hostCredit);
             w.Field("completedTicks", s.completedTicks);
+            w.Field("prizePending", s.prizePending);
             w.Field("active", s.active);
             w.Field("mode", s.mode);
             w.Field("phase", s.phase);
@@ -307,6 +308,7 @@ namespace LostScrollsII.Ranking
             w.Field("wins", e.wins);
             w.Field("totemPayload", e.totemPayload);
             w.Field("feePaid", e.feePaid);
+            w.Field("escrowId", e.escrowId);
             w.Key("teamPayloads"); w.BeginArr();
             foreach (var p in e.teamPayloads ?? new List<string>()) w.ArrString(p);
             w.EndArr();
@@ -407,6 +409,7 @@ namespace LostScrollsII.Ranking
             s.openedTicks = L(root, "openedTicks");
             s.hostCredit = I(root, "hostCredit");
             s.completedTicks = L(root, "completedTicks");
+            s.prizePending = B(root, "prizePending");
             s.active = B(root, "active");
             s.mode = S(root, "mode", s.mode);
             s.phase = S(root, "phase", s.phase);
@@ -435,6 +438,7 @@ namespace LostScrollsII.Ranking
                     wins = I(e, "wins"),
                     totemPayload = S(e, "totemPayload"),
                     feePaid = I(e, "feePaid"),
+                    escrowId = S(e, "escrowId"),
                 };
                 foreach (var p in Arr(e, "teamPayloads"))
                     if (p is string ps) ent.teamPayloads.Add(ps);
@@ -487,6 +491,8 @@ namespace LostScrollsII.Ranking
                 w.Field("hostLevel", i.hostLevel);
                 w.Field("hostCaste", i.hostCaste);
                 w.Field("hostPayload", i.hostPayload);
+                w.Field("hostEscrowId", i.hostEscrowId);
+                w.Field("oppEscrowId", i.oppEscrowId);
                 w.Field("hostReady", i.hostReady);
                 w.Field("oppId", i.oppId);
                 w.Field("oppName", i.oppName);
@@ -526,6 +532,8 @@ namespace LostScrollsII.Ranking
                     hostLevel = I(i, "hostLevel"),
                     hostCaste = I(i, "hostCaste"),
                     hostPayload = S(i, "hostPayload"),
+                    hostEscrowId = S(i, "hostEscrowId"),
+                    oppEscrowId = S(i, "oppEscrowId"),
                     hostReady = B(i, "hostReady"),
                     oppId = L(i, "oppId"),
                     oppName = S(i, "oppName"),
@@ -583,6 +591,64 @@ namespace LostScrollsII.Ranking
 
         private static List<object> Arr(Dictionary<string, object> d, string k)
             => d.TryGetValue(k, out var v) && v is List<object> a ? a : new List<object>();
+
+        // ---- claim box (docs/Claim-Box.md) ------------------------------------
+
+        public static string Write(Claims.ClaimData d, bool pretty = false)
+        {
+            d = d ?? new Claims.ClaimData();
+            var w = new Writer(pretty);
+            w.BeginObj();
+            w.Key("pending"); w.BeginArr();
+            foreach (var c in d.pending)
+            {
+                w.BeginObj();
+                w.Field("id", c.id);
+                w.Field("ownerId", c.ownerId);
+                w.Field("ownerName", c.ownerName);
+                w.Field("kind", c.kind);
+                w.Field("amount", c.amount);
+                w.Field("payload", c.payload);
+                w.Field("reason", c.reason);
+                w.Field("createdTicks", c.createdTicks);
+                w.Field("state", c.state);
+                w.EndObj();
+            }
+            w.EndArr();
+            w.Key("done"); w.BeginArr();
+            foreach (var id in d.done) w.ArrString(id);
+            w.EndArr();
+            w.EndObj();
+            return w.ToString();
+        }
+
+        // Null for anything that is not a complete claim file, so a damaged one is
+        // set aside instead of being read as empty and overwritten.
+        public static Claims.ClaimData ReadClaims(string json)
+        {
+            var root = Parse(json) as Dictionary<string, object>;
+            if (root == null || !root.ContainsKey("pending") || !root.ContainsKey("done")) return null;
+            var d = new Claims.ClaimData();
+            foreach (var o in Arr(root, "pending"))
+            {
+                if (!(o is Dictionary<string, object> c)) continue;
+                d.pending.Add(new Claims.ClaimEntry
+                {
+                    id = S(c, "id"),
+                    ownerId = L(c, "ownerId"),
+                    ownerName = S(c, "ownerName"),
+                    kind = S(c, "kind"),
+                    amount = I(c, "amount"),
+                    payload = S(c, "payload"),
+                    reason = S(c, "reason"),
+                    createdTicks = L(c, "createdTicks"),
+                    state = S(c, "state"),
+                });
+            }
+            foreach (var o in Arr(root, "done"))
+                if (o is string s) d.done.Add(s);
+            return d;
+        }
 
         // ---- writer -----------------------------------------------------------
 

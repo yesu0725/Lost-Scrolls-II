@@ -92,6 +92,7 @@ namespace LostScrollsII.Ranking
             ZRoutedRpc.instance.Register<ZPackage>(RpcInvite, OnInvite);
             ZRoutedRpc.instance.Register<ZPackage>(RpcInvitePush, OnInvitePush);
             ZRoutedRpc.instance.Register<string>(RpcInviteReq, OnInviteRequest);
+            Claims.ClaimSync.Register();
             _bound = true;
             Plugin.Log.LogInfo("[ladder] RPCs registered.");
         }
@@ -349,6 +350,14 @@ namespace LostScrollsII.Ranking
 
         private static void OnAdminAck(long sender, string msg) { if (RpcTrust.FromServer(sender)) ShowLocal(msg); }
 
+        // Whose deposit this is: the connection's character. The claimed id is only
+        // a fallback so that something already handed over is never lost.
+        private static long DepositOwner(long sender, long claimed)
+        {
+            long id = RpcTrust.SenderPlayerId(sender);
+            return id != 0L ? id : claimed;
+        }
+
         // Ask the server (authoritative) whether the local player is an admin, and
         // cache it in LocalIsAdmin. The listen host is always admin. Called on spawn
         // and whenever the tournament UI opens.
@@ -443,7 +452,7 @@ namespace LostScrollsII.Ranking
             if (ZNet.instance == null || !ZNet.instance.IsServer()) return;
             pkg.SetPos(0);
             var entrantId = pkg.ReadString();
-            var ownerId = pkg.ReadLong();
+            var ownerId = DepositOwner(sender, pkg.ReadLong());
             pkg.ReadString(); // the name the client sent; not trusted
             var ownerName = RpcTrust.SenderName(sender);
             var label = pkg.ReadString();
@@ -486,12 +495,9 @@ namespace LostScrollsII.Ranking
                     // stake — hand both back.
                     if (!ok)
                     {
-                        if (payloads.Count > 0)
-                            ReturnEscrowToOwners(new System.Collections.Generic.Dictionary<long, System.Collections.Generic.List<string>>
-                            {
-                                { ownerId, payloads },
-                            });
-                        if (clientPaidCoins > 0) SendWagerPayout(ownerId, clientPaidCoins, "entry refunded");
+                        foreach (var p in payloads)
+                            Claims.ClaimSync.AddTotem(null, ownerId, ownerName, p, "entry refused");
+                        Claims.ClaimSync.AddCoins(null, ownerId, ownerName, clientPaidCoins, "entry refunded");
                     }
                 });
         }
@@ -511,16 +517,12 @@ namespace LostScrollsII.Ranking
         {
             if (ZNet.instance == null || !ZNet.instance.IsServer()) return;
             var p = (payload ?? string.Empty).Split('|');
-            long.TryParse(p[0], out var ownerId);
+            long ownerId = RpcTrust.SenderPlayerId(sender);
+            if (ownerId == 0L) { Reply(sender, "Your character is not ready yet — try again."); return; }
             var key = p.Length > 1 ? p[1] : string.Empty;
-            var payloads = TournamentService.Withdraw(key, ownerId, out var status);
+            TournamentService.Withdraw(key, ownerId, out var status);
             if (sender == 0L) ShowLocal(status);
             else ZRoutedRpc.instance.InvokeRoutedRPC(sender, RpcAdminAck, status);
-            if (payloads.Count > 0)
-                ReturnEscrowToOwners(new System.Collections.Generic.Dictionary<long, System.Collections.Generic.List<string>>
-                {
-                    { ownerId, payloads },
-                });
         }
 
         // ---- Wagered events (docs/Wagers.md) ---------------------------------
@@ -555,7 +557,8 @@ namespace LostScrollsII.Ranking
             var p = (payload ?? string.Empty).Split('|');
             if (p.Length < 4) return;
             var currency = Economy.Wager.Parse(p[0]);
-            long.TryParse(p[1], out var hostId);
+            long.TryParse(p[1], out var claimedId);
+            long hostId = DepositOwner(sender, claimedId);
             var hostName = RpcTrust.SenderName(sender); // p[2] is not trusted
             int.TryParse(p[3], out var paidCoins);
 
@@ -564,14 +567,14 @@ namespace LostScrollsII.Ranking
             if (currency == Economy.WagerCurrency.Coins && paidCoins < Economy.Wager.TournamentFee(currency))
             {
                 Reply(sender, "You do not have the Coins to open a tournament.");
-                if (paidCoins > 0) SendWagerPayout(hostId, paidCoins, "tournament not opened");
+                Claims.ClaimSync.AddCoins(null, hostId, hostName, paidCoins, "tournament not opened");
                 return;
             }
 
             TournamentService.StartWagered(currency, hostId, hostName, (ok, msg) =>
             {
                 Reply(sender, msg);
-                if (!ok && paidCoins > 0) SendWagerPayout(hostId, paidCoins, "tournament not opened");
+                if (!ok) Claims.ClaimSync.AddCoins(null, hostId, hostName, paidCoins, "tournament not opened");
             });
         }
 
@@ -593,22 +596,13 @@ namespace LostScrollsII.Ranking
         {
             if (ZNet.instance == null || !ZNet.instance.IsServer()) return;
             var p = (payload ?? string.Empty).Split('|');
-            long.TryParse(p[0], out var ownerId);
+            long ownerId = RpcTrust.SenderPlayerId(sender);
             var key = p.Length > 1 ? p[1] : string.Empty;
             Reply(sender, TournamentService.SetReady(key, ownerId));
         }
 
-        // Server -> all: pay a player vanilla Coins (a purse, a prize, or a refund).
-        // Broadcast with the owner id embedded and acted on only by the matching
-        // client, exactly like the totem return — Coins are inventory items, so only
-        // the owning client can actually add them.
-        public static void SendWagerPayout(long ownerId, int amount, string reason)
-        {
-            if (ZRoutedRpc.instance == null || amount <= 0) return;
-            var payload = string.Join("|", new[] { ownerId.ToString(), amount.ToString(), (reason ?? string.Empty).Replace('|', '/') });
-            ZRoutedRpc.instance.InvokeRoutedRPC(0L, RpcWagerPay, payload);
-        }
-
+        // OnWagerPay, OnWagerPrize and OnTourReturn are only sent by servers older
+        // than 0.13.0; newer servers deliver through the claim box (docs/Claim-Box.md).
         private static void OnWagerPay(long sender, string payload)
         {
             if (!RpcTrust.FromServer(sender)) return;
@@ -625,27 +619,6 @@ namespace LostScrollsII.Ranking
             var reason = p.Length > 2 ? p[2] : string.Empty;
             ShowLocal(string.IsNullOrEmpty(reason) ? $"+{amount} Coins" : $"+{amount} Coins — {reason}");
         }
-
-        // Server -> all: the champion of a VALCOIN tournament fires the prize
-        // trigger on their own client, so the guidance entry (and through it the
-        // donations mod's quest table) grants the purse to the right player. This
-        // mod never states the Valcoin amount that is actually paid.
-        public static void SendTournamentPrize(string targetName, string currency, int amount)
-        {
-            if (ZRoutedRpc.instance == null) return;
-            var payload = string.Join("|", new[]
-            {
-                (targetName ?? string.Empty).Replace('|', '/'), currency ?? string.Empty, amount.ToString(), "tournament",
-            });
-            ZRoutedRpc.instance.InvokeRoutedRPC(0L, RpcWagerPrize, payload);
-        }
-
-        // (A duel invite needs no equivalent: its purse is exactly the two stakes
-        // that were collected, so it is paid by moving them — WagerService.Pay,
-        // which credits Valcoins through the donations ledger. Nothing is minted,
-        // so nothing has to be priced elsewhere. Only the TOURNAMENT purse exceeds
-        // what the entry fees collected, which is why that one alone goes through
-        // the quest-key path.)
 
         private static void OnWagerPrize(long sender, string payload)
         {
@@ -665,23 +638,6 @@ namespace LostScrollsII.Ranking
             if (string.IsNullOrEmpty(message)) return;
             if (sender == 0L) { ShowLocal(message); return; }
             if (ZRoutedRpc.instance != null) ZRoutedRpc.instance.InvokeRoutedRPC(sender, RpcAdminAck, message);
-        }
-
-        // Server -> all: give escrowed totem(s) back to their owner. Broadcast with
-        // the owner id embedded (like the tournament match/won events); only the
-        // matching client rebuilds the items, so no server-side peer lookup is needed.
-        public static void ReturnEscrowToOwners(System.Collections.Generic.Dictionary<long, System.Collections.Generic.List<string>> byOwner)
-        {
-            if (ZRoutedRpc.instance == null || byOwner == null) return;
-            foreach (var kv in byOwner)
-            {
-                if (kv.Value == null || kv.Value.Count == 0) continue;
-                var pkg = new ZPackage();
-                pkg.Write(kv.Key);
-                pkg.Write(kv.Value.Count);
-                foreach (var p in kv.Value) pkg.Write(p ?? string.Empty);
-                ZRoutedRpc.instance.InvokeRoutedRPC(0L, RpcTourReturn, pkg);
-            }
         }
 
         private static void OnTourReturn(long sender, ZPackage pkg)
@@ -729,7 +685,8 @@ namespace LostScrollsII.Ranking
 
         public static void SummonForMatch(long ownerId, string entrantId, string mode,
             string opponentEntrantId, string opponentLabel, int round,
-            System.Collections.Generic.List<string> payloads, string context = ContextTournament)
+            System.Collections.Generic.List<string> payloads, string context = ContextTournament,
+            string escrowId = null)
         {
             if (ZRoutedRpc.instance == null) return;
             var pkg = new ZPackage();
@@ -742,6 +699,7 @@ namespace LostScrollsII.Ranking
             pkg.Write(payloads != null ? payloads.Count : 0);
             if (payloads != null) foreach (var p in payloads) pkg.Write(p ?? string.Empty);
             pkg.Write(context ?? ContextTournament);
+            pkg.Write(escrowId ?? string.Empty);
             ZRoutedRpc.instance.InvokeRoutedRPC(0L, RpcTourSummon, pkg);
         }
 
@@ -762,26 +720,29 @@ namespace LostScrollsII.Ranking
             var payloads = new System.Collections.Generic.List<string>(n);
             for (int i = 0; i < n; i++) payloads.Add(pkg.ReadString());
             string context = ContextTournament;
-            try { context = pkg.ReadString(); } catch { /* pre-invite payload */ }
-            Companions.TournamentClient.SummonForMatch(lp, entrantId, mode, opponentEntrantId, opponentLabel, round, payloads, context);
+            string escrowId = null;
+            try { context = pkg.ReadString(); escrowId = pkg.ReadString(); } catch { /* older server */ }
+            Companions.TournamentClient.SummonForMatch(lp, entrantId, mode, opponentEntrantId, opponentLabel, round, payloads, context, escrowId);
         }
 
         // Client -> server: an updated escrow payload set after a match (the winner
         // reseals its leveled-up companion; losers reseal their current state).
-        public static void SendReseal(string entrantId, System.Collections.Generic.List<string> payloads)
+        public static void SendReseal(string entrantId, System.Collections.Generic.List<string> payloads,
+            string escrowId = null)
         {
             if (ZRoutedRpc.instance == null) return;
             var pkg = new ZPackage();
             pkg.Write(entrantId ?? string.Empty);
             pkg.Write(payloads != null ? payloads.Count : 0);
             if (payloads != null) foreach (var p in payloads) pkg.Write(p ?? string.Empty);
-            if (ZNet.instance != null && ZNet.instance.IsServer()) { HandleReseal(pkg); return; }
+            pkg.Write(escrowId ?? string.Empty);
+            if (ZNet.instance != null && ZNet.instance.IsServer()) { HandleReseal(0L, pkg); return; }
             ZRoutedRpc.instance.InvokeRoutedRPC(ZRoutedRpc.instance.GetServerPeerID(), RpcTourReseal, pkg);
         }
 
-        private static void OnTourReseal(long sender, ZPackage pkg) => HandleReseal(pkg);
+        private static void OnTourReseal(long sender, ZPackage pkg) => HandleReseal(sender, pkg);
 
-        private static void HandleReseal(ZPackage pkg)
+        private static void HandleReseal(long sender, ZPackage pkg)
         {
             if (ZNet.instance == null || !ZNet.instance.IsServer()) return;
             pkg.SetPos(0);
@@ -789,10 +750,15 @@ namespace LostScrollsII.Ranking
             int n = pkg.ReadInt();
             var payloads = new System.Collections.Generic.List<string>(n);
             for (int i = 0; i < n; i++) payloads.Add(pkg.ReadString());
+            string escrowId = null;
+            try { escrowId = pkg.ReadString(); } catch { /* older client */ }
+            // A totem that has already gone back is not to be refilled.
+            if (Claims.ClaimSync.IsReturned(escrowId)) return;
+            long senderId = RpcTrust.SenderPlayerId(sender);
             // An entrant id is a stable companion GUID, so it belongs to at most one
             // of the two systems — try the bracket, then the invite board.
-            if (TournamentService.FindEntrant(entrantId) != null) TournamentService.UpdateEscrow(entrantId, payloads);
-            else DuelInviteService.UpdateEscrow(entrantId, payloads);
+            if (TournamentService.FindEntrant(entrantId) != null) TournamentService.UpdateEscrow(entrantId, payloads, escrowId, senderId);
+            else DuelInviteService.UpdateEscrow(entrantId, payloads, escrowId, senderId);
         }
 
         // ---- Duel invites (docs/Wagers.md) -----------------------------------
@@ -832,7 +798,7 @@ namespace LostScrollsII.Ranking
             var action = pkg.ReadString();
             var inviteId = pkg.ReadString();
             var currency = pkg.ReadString();
-            var ownerId = pkg.ReadLong();
+            var ownerId = DepositOwner(sender, pkg.ReadLong());
             pkg.ReadString(); // the name the client sent; not trusted
             var ownerName = RpcTrust.SenderName(sender);
             var entrantId = pkg.ReadString();
@@ -847,12 +813,8 @@ namespace LostScrollsII.Ranking
             void Reject(string message)
             {
                 Reply(sender, message);
-                if (!string.IsNullOrEmpty(payload))
-                    ReturnEscrowToOwners(new System.Collections.Generic.Dictionary<long, System.Collections.Generic.List<string>>
-                    {
-                        { ownerId, new System.Collections.Generic.List<string> { payload } },
-                    });
-                if (paidCoins > 0) SendWagerPayout(ownerId, paidCoins, "stake refunded");
+                Claims.ClaimSync.AddTotem(null, ownerId, ownerName, payload, "duel invite refused");
+                Claims.ClaimSync.AddCoins(null, ownerId, ownerName, paidCoins, "stake refunded");
             }
 
             switch (action)
@@ -870,20 +832,14 @@ namespace LostScrollsII.Ranking
                     break;
 
                 case "ready":
+                    ownerId = RpcTrust.SenderPlayerId(sender);
                     Reply(sender, DuelInviteService.SetReady(inviteId, ownerId));
                     break;
 
                 case "withdraw":
                 {
-                    var refunds = DuelInviteService.Withdraw(inviteId, ownerId, out var status);
+                    DuelInviteService.Withdraw(inviteId, RpcTrust.SenderPlayerId(sender), out var status);
                     Reply(sender, status);
-                    var byOwner = new System.Collections.Generic.Dictionary<long, System.Collections.Generic.List<string>>();
-                    foreach (var kv in refunds)
-                    {
-                        if (!byOwner.TryGetValue(kv.Key, out var l)) { l = new System.Collections.Generic.List<string>(); byOwner[kv.Key] = l; }
-                        l.Add(kv.Value);
-                    }
-                    if (byOwner.Count > 0) ReturnEscrowToOwners(byOwner);
                     break;
                 }
 
@@ -935,6 +891,15 @@ namespace LostScrollsII.Ranking
         // invisible exactly when it matters most. See TournamentRegistration.Msg.
         private static void ShowLocal(string msg)
         {
+            if (!string.IsNullOrEmpty(msg) && msg.IndexOf('\n') >= 0)
+            {
+                foreach (var line in msg.Split('\n'))
+                {
+                    if (Console.instance != null) Console.instance.AddString(line);
+                    if (Chat.instance != null) Chat.instance.AddString(line);
+                }
+                return;
+            }
             if (!string.IsNullOrEmpty(msg) && MessageHud.instance != null)
                 MessageHud.instance.ShowMessage(MessageHud.MessageType.TopLeft, msg);
         }
@@ -964,14 +929,10 @@ namespace LostScrollsII.Ranking
                 case "release":
                 {
                     if (p.Length < 2) return "Usage: release <entrant name>.";
-                    var payloads = TournamentService.ReleaseEntrant(Slot(p, 2), p[1], out var ownerId, out var status);
-                    if (payloads.Count > 0)
-                        ReturnEscrowToOwners(new System.Collections.Generic.Dictionary<long, System.Collections.Generic.List<string>>
-                        {
-                            { ownerId, payloads },
-                        });
+                    TournamentService.ReleaseEntrant(Slot(p, 2), p[1], out var status);
                     return status;
                 }
+                case "claims":  return Claims.ClaimSync.DescribePending();
                 case "activate": return TournamentService.ActivateCurrentRound(Slot(p, 1));
                 // Season resets run here rather than in the console command itself:
                 // the stores are server-owned, so a remote admin's client can't touch
@@ -1069,6 +1030,7 @@ namespace LostScrollsII.Ranking
                     TournamentService.LoadForCurrentWorld();
                     DuelInviteService.LoadForCurrentWorld();
                     TournamentService.SerializerSelfTest();
+                    Claims.ClaimSync.LoadForCurrentWorld();
                 }
             }
         }
@@ -1076,7 +1038,7 @@ namespace LostScrollsII.Ranking
         [HarmonyPatch(typeof(ZNet), nameof(ZNet.OnDestroy))]
         private static class ZNetOnDestroyPatch
         {
-            private static void Postfix() { _bound = false; }
+            private static void Postfix() { _bound = false; Claims.ClaimSync.Reset(); TournamentService.EndSession(); DuelInviteService.EndSession(); }
         }
 
         // Server pushes the current table to each joining peer.

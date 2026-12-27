@@ -30,6 +30,11 @@ namespace LostScrollsII.Patches
                 // where this ally was, or the map would show both.
                 CompanionMapPins.Forget(companion);
 
+            // A dead match companion is not resealed (party entries drop it).
+            var sworn = __instance.GetComponent<TournamentCombatant>();
+            if (sworn != null && !string.IsNullOrEmpty(sworn.EscrowId))
+                Claims.ClaimSync.ReportDied(sworn.EscrowId, companion.CompanionId);
+
             var inv = __instance.GetComponent<CompanionInventory>();
             var inventory = inv != null ? inv.Inventory : null;
             if (inventory == null || inventory.NrOfItems() == 0) return;

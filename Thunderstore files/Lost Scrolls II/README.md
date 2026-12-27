@@ -15,6 +15,7 @@ A spiritual sequel to the deprecated mod **Lost Scrolls** (TaegukGaming), rebuil
 - **Duel** — non-lethal companion-vs-companion sparring between players for bonus XP (`J`), or gather a **party** and fight team-vs-team (`K`).
 - **Rankings** — every duel win feeds a persistent, server-wide **duel ladder** (Elo rating shown on the companion's name), with a separate **party ladder** for team fights. Open the **ranking board with `F6`** to read both. Name your team with `de_party_name`, and seasons reset the boards.
 - **Tournaments** — open the **tournament panel with `F7`**: enter by locking a companion's **Communion Totem** into a slot, and it's held safely until the bracket is done. When an admin starts a round your companion is **summoned automatically** (at full health) to fight its assigned opponent, then sealed back into its totem with any XP it earned. Choose **single elimination, double elimination, or round robin** for 1v1 or party, with an optional **level-gated** entry for themed events; the bracket shows companion levels and a **live standings** table. A champion prize and a Hall of Champions round it out. Admins get every control as a button — pick the format, start, begin, activate the round, forfeit, release a totem, cancel.
+- **Nothing owed is lost** — returned totems, refunds and prizes are held by the server until you receive them, even if you were offline. `/de_claim` in chat asks again.
 - **Bounty hunting** *(server feature)* — hardened Dvergr who **attack on sight**, posted with escorts on a **Wanted Board** (**`F8`**, or the Bounty Board button on your inventory screen). Take a posting, travel to the mark, and **kill it or free it with the Rite** — both pay, in things that take a forge or a cooking fire to make. A quest with **Haldor** opens the board; a hunters' leaderboard tracks who answers the most, and the toughest postings are reserved for the top of the duel ladder. Needs **BiomeLords + ServerGuide + Valheim Donations** on the server — see below.
 - **Discord announcements** *(optional)* — duel wins, a new #1 on either ladder, and tournament champions can be posted to your server's Discord (needs the ServerGuide companion mod + a webhook).
 - **Communion Totems** — seal a companion into a carriable totem (at an Incinerator, using Wisps) and summon it back later, level intact.
@@ -24,7 +25,7 @@ A spiritual sequel to the deprecated mod **Lost Scrolls** (TaegukGaming), rebuil
 
 ## Setup
 
-> **Valheim 1.0 required.** 0.12.2 is built against Valheim **1.0.32** and is not for
+> **Valheim 1.0 required.** 0.13.0 is built against Valheim **1.0.32** and is not for
 > pre-1.0 versions. If you are still on a pre-1.0 build, stay on **0.11.0**.
 
 1. Install via your mod manager (Gale (recommended) / r2modman / Thunderstore Mod Manager). BepInEx is pulled in automatically.
@@ -65,5 +66,5 @@ This mod is **free to use as is**. Voluntary support is appreciated.
 
 ---
 
-**Version:** 0.12.2
+**Version:** 0.13.0
 **Source / issues / wiki:** https://github.com/yesu0725/Lost-Scrolls-II

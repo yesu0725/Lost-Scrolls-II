@@ -103,6 +103,7 @@ namespace LostScrollsII.Companions
                 if (comp.Stance != CompanionStance.Follow) continue;
                 if (comp.OwnerId == 0L || comp.OwnerId != ownerId) continue;
                 if (comp.ChoreActive || comp.InAnyDuelMode || comp.IsFeral) continue;
+                if (Claims.MatchEscrow.IsEscrowed(comp)) continue;   // stays until its match is settled
 
                 var ch = comp.GetComponent<Character>();
                 if (ch == null || ch.IsDead()) continue;
@@ -137,8 +138,22 @@ namespace LostScrollsII.Companions
             return false;
         }
 
+        // Tell the owner why a match companion did not come.
+        public static void WarnSworn(Player owner)
+        {
+            if (owner == null) return;
+            foreach (var comp in DvergrCompanion.All)
+                if (comp != null && comp.IsOwner(owner) && Claims.MatchEscrow.IsEscrowed(comp)
+                    && Vector3.Distance(comp.transform.position, owner.transform.position) <= GatherRange)
+                {
+                    owner.Message(MessageHud.MessageType.TopLeft, Claims.MatchEscrow.SwornMessage);
+                    return;
+                }
+        }
+
         public static void FollowOwnerThroughPortal(Player owner)
         {
+            WarnSworn(owner);
             var dest = owner.m_teleportTargetPos;
             var rot = owner.m_teleportTargetRot;
 

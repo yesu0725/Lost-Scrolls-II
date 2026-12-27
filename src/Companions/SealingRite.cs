@@ -83,6 +83,7 @@ namespace LostScrollsII.Companions
             if (!HasStaffEquipped(player)) return false;   // silent: not a sealing attempt at all
 
             if (!companion.IsOwner(player)) { reason = "This companion answers to another."; return false; }
+            if (Claims.MatchEscrow.IsEscrowed(companion)) { reason = Claims.MatchEscrow.SwornMessage; return false; }
 
             var character = companion.GetComponent<Character>();
             if (character == null || character.IsDead()) return false;

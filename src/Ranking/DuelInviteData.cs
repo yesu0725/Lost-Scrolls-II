@@ -20,6 +20,9 @@ namespace LostScrollsII.Ranking
     public class DuelInvite
     {
         public string id = "";
+        // One id per deposited totem, so its return is recorded only once.
+        public string hostEscrowId = "";
+        public string oppEscrowId = "";
         public string currency = "";   // "coins" | "valcoin"
         public int stake;
 

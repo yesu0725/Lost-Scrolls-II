@@ -19,9 +19,10 @@ namespace LostScrollsII.Economy
     //             wager entry point is callback-shaped rather than returning a bool.
     //
     // Payout()/Refund()
-    //   Coins   — server tells the owning client to add the items (LSII_WagerPay),
-    //             which drops them at the player's feet if the pack is full.
-    //   Valcoin — credited through the donations ledger.
+    //   Coins   — held in the claim box until the owning client adds the items
+    //             and confirms (Claims/ClaimSync).
+    //   Valcoin — held in the claim box until the owner is online, then credited
+    //             through the donations ledger.
     //
     // Everything here must run on the server/host. Nothing in this class is safe
     // to call from a pure client.
@@ -104,8 +105,10 @@ namespace LostScrollsII.Economy
         // there is nothing sensible to do if a payout fails beyond logging loudly,
         // which is exactly what happens (a lost payout must be visible in the log so
         // an admin can settle it by hand).
+        // `claimId` names this particular debt, so recording it twice pays once.
+        // Omit it only where the call can never be replayed.
         public static void Pay(WagerCurrency currency, long ownerId, string playerName,
-            int amount, string sku, string reason)
+            int amount, string sku, string reason, string claimId = null)
         {
             if (amount <= 0) return;
             if (currency == WagerCurrency.None)
@@ -117,32 +120,19 @@ namespace LostScrollsII.Economy
                 return;
             }
 
+            // Both currencies go through the claim box: written to disk first,
+            // delivered when the owner is there to receive it (docs/Claim-Box.md).
             if (currency == WagerCurrency.Coins)
-            {
-                Ranking.LeaderboardSync.SendWagerPayout(ownerId, amount, reason);
-                Plugin.Log.LogInfo($"[wager] paid {amount} Coins to {playerName} ({reason}).");
-                return;
-            }
-
-            if (!ValcoinBridge.Available)
-            {
-                Plugin.Log.LogWarning($"[wager] OWED {amount} Valcoins to {playerName} ({reason}) but the " +
-                    "Valcoin wallet is unavailable — settle this by hand.");
-                return;
-            }
-
-            ValcoinBridge.Credit(playerName, sku, amount, reason, (ok, msg) =>
-            {
-                if (ok) Plugin.Log.LogInfo($"[wager] paid {amount} Valcoins to {playerName} ({reason}).");
-                else Plugin.Log.LogWarning($"[wager] FAILED to pay {amount} Valcoins to {playerName} ({reason}): {msg} " +
-                    "— settle this by hand.");
-            });
+                Claims.ClaimSync.AddCoins(claimId, ownerId, playerName, amount, reason);
+            else
+                Claims.ClaimSync.AddValcoin(claimId, ownerId, playerName, amount, sku, reason);
         }
 
         // Refund is a payout of a stake this system took. Kept as its own entry
         // point so refunds are greppable in the log separately from prizes.
-        public static void Refund(WagerCurrency currency, long ownerId, string playerName, int amount, string what)
-            => Pay(currency, ownerId, playerName, amount, ValcoinBridge.SkuRefund, $"refund: {what}");
+        public static void Refund(WagerCurrency currency, long ownerId, string playerName, int amount, string what,
+            string claimId = null)
+            => Pay(currency, ownerId, playerName, amount, ValcoinBridge.SkuRefund, $"refund: {what}", claimId);
 
         // Roll back a charge THIS SERVER made, after the request it was for turned
         // out to be impossible (the tournament filled / was cancelled / the player

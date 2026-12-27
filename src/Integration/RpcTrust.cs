@@ -26,6 +26,18 @@ namespace LostScrollsII.Integration
             var peer = ZNet.instance != null ? ZNet.instance.GetPeer(sender) : null;
             return peer?.m_playerName ?? string.Empty;
         }
+
+        // Server side: the character's player id behind a sender, read from the
+        // connection's own character. 0 means not known (not spawned yet).
+        public static long SenderPlayerId(long sender)
+        {
+            if (sender == 0L || sender == ZNet.GetUID())
+                return Player.m_localPlayer != null ? Player.m_localPlayer.GetPlayerID() : 0L;
+            var peer = ZNet.instance != null ? ZNet.instance.GetPeer(sender) : null;
+            if (peer == null || peer.m_characterID.IsNone() || ZDOMan.instance == null) return 0L;
+            var zdo = ZDOMan.instance.GetZDO(peer.m_characterID);
+            return zdo != null ? zdo.GetLong(ZDOVars.s_playerID, 0L) : 0L;
+        }
     }
 
     // Server only: drop a routed packet whose claimed sender is not the peer that

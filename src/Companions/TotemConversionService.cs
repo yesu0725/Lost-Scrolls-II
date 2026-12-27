@@ -151,9 +151,12 @@ namespace LostScrollsII.Companions
 
         // Builds a fresh GoblinTotem item stamped with this companion's state.
         // Returns null if the vanilla prefab is missing (logged).
-        public static ItemDrop.ItemData CreateTotem(DvergrCompanion companion)
+        // A match stand-in is already a totem the server holds: only the match's
+        // own reseal may seal it (allowEscrowed).
+        public static ItemDrop.ItemData CreateTotem(DvergrCompanion companion, bool allowEscrowed = false)
         {
             if (companion == null) return null;
+            if (!allowEscrowed && Claims.MatchEscrow.IsEscrowed(companion)) return null;
             var prefab = ObjectDB.instance != null ? ObjectDB.instance.GetItemPrefab(TotemPrefab) : null;
             var drop = prefab != null ? prefab.GetComponent<ItemDrop>() : null;
             if (drop == null)

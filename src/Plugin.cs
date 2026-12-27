@@ -24,7 +24,7 @@ namespace LostScrollsII
     {
         public const string PluginGuid = "com.lostscrollsii";
         public const string PluginName = "Lost Scrolls II";
-        public const string PluginVersion = "0.12.2";
+        public const string PluginVersion = "0.13.0";
 
         public static Plugin Instance { get; private set; }
         public static ManualLogSource Log { get; private set; }
@@ -725,6 +725,7 @@ namespace LostScrollsII
             // Client-side tournament driver: summons escrowed companions for a match
             // and reseals/despawns them when it resolves (docs/Tournaments.md).
             gameObject.AddComponent<TournamentClient>();
+            gameObject.AddComponent<Claims.ClaimRunner>();
 
             // Interactive tournament panel (registration slots + admin controls).
             gameObject.AddComponent<TournamentRegistration>();

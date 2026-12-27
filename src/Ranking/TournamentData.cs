@@ -43,6 +43,8 @@ namespace LostScrollsII.Ranking
         // paid, recorded so a cancelled or unfilled tournament can hand back
         // exactly what it took. 0 on the free admin-run tournaments.
         public int feePaid;
+        // One id per deposit, so each returned totem and fee is recorded once.
+        public string escrowId = "";
     }
 
     // One bracket match. A bye is a match whose bId is empty and whose winnerId is
@@ -108,6 +110,8 @@ namespace LostScrollsII.Ranking
         // pre-final state. Tick() waits a short grace after this before returning
         // anything, which is long enough for the 1 Hz reseal to land.
         public long completedTicks;
+        // The champion's purse is not yet known to be in the claim box.
+        public bool prizePending;
 
         public bool active;
         public string mode = "1v1";        // "1v1" | "party"

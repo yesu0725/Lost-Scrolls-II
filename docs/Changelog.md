@@ -7,6 +7,25 @@ marked passed** — assume "unverified in a live session" otherwise.
 
 ---
 
+## 0.13.0 — claim box  ⏳ in-game test pending
+
+Returned totems, Coin refunds, purses and prizes sent to an owner who was offline, or who
+disconnected mid-delivery, were lost. They are now held by the server until the owner's
+client confirms receipt. See [Claim-Box.md](Claim-Box.md).
+
+- Delivered after spawn; `/de_claim` asks again; a full inventory keeps the item held.
+- Admin `/de_claim_list`.
+- Valcoin credits wait until the owner is online.
+- Deposits, withdraw and ready now take the player id from the connection.
+- Older clients are sent nothing; their items wait until they update.
+- Match companions are tagged on their ZDO; the server removes them when their totem is
+  returned, so a relog can no longer leave both. They cannot be sealed or taken through
+  portals, and are only summoned for 0.13.0 clients.
+
+Store logic was tested outside the game; test list in [Testing.md](Testing.md) §34.
+
+---
+
 ## 0.12.2 — fixes, built against Valheim 1.0.32  ⏳ in-game test pending
 
 - **F7 and F8 panels empty.** Unity 6 will not create a copy directly under a parent that
