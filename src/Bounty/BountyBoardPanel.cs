@@ -64,6 +64,7 @@ namespace LostScrollsII.Bounty
         private void Close()
         {
             IsOpen = false;
+            Companions.ModalPanels.NoteClosed();
             if (_root != null) _root.SetActive(false);
         }
 
@@ -368,8 +369,8 @@ namespace LostScrollsII.Bounty
                       "they turned it into a weapon, and they hunt the roads still. Where someone keeps " +
                       "a Wanted Board, those Dvergr can be hunted for pay: goods that take a forge or a " +
                       "cooking fire to make, and a name among the hunters who answer the hardest postings.\n\n");
-            sb.Append("<color=#FFD24A>Bounty hunting runs on servers</color> with the Lost Scrolls II " +
-                      "Quest pack alongside <color=#FFD24A>BiomeLords</color>, " +
+            sb.Append("<color=#FFD24A>Bounty hunting runs on servers</color> with the bounty guide " +
+                      "files from the Lost Scrolls II GitHub page, alongside <color=#FFD24A>BiomeLords</color>, " +
                       "<color=#FFD24A>ValheimServerGuide</color> and " +
                       "<color=#FFD24A>Valheim Donations</color>.\n\n");
             sb.Append("<color=#AAAAAA>Everything else in Lost Scrolls II — companions, chores, duels, " +

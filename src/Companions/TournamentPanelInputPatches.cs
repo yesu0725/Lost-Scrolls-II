@@ -56,6 +56,14 @@ namespace LostScrollsII.Patches
         }
     }
 
+    // One press of Escape closes our window and nothing else. Menu.Show is only called for the
+    // player's own Escape / menu button, so skipping it can't hide anything else.
+    [HarmonyPatch(typeof(Menu), nameof(Menu.Show))]
+    public static class PanelsHoldBackPauseMenuPatch
+    {
+        public static bool Prefix() => !ModalPanels.HoldsBackPauseMenu;
+    }
+
     [HarmonyPatch(typeof(GameCamera), "UpdateMouseCapture")]
     public static class TournamentPanelFreesCursorPatch
     {

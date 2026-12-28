@@ -54,6 +54,7 @@ namespace LostScrollsII.Companions
         {
             if (TextViewer.instance == null) return;
             TextViewer.instance.ShowText(TextViewer.Style.Rune, "Dvergr Tournament", Build(player), autoHide: false);
+            ModalPanels.NoteTextShown();
         }
 
         private static string Build(Player player)

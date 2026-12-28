@@ -24,5 +24,31 @@
             TournamentRegistration.IsOpen
             || Bounty.BountyBoardPanel.IsOpen
             || CompanionInventoryGui.IsTyping;
+
+        private static int _closedFrame = -10;
+
+        public static void NoteClosed() => _closedFrame = UnityEngine.Time.frameCount;
+
+        // Escape closes our window, and the game's pause menu listens to the same key press.
+        // Which of the two sees it first is up to Unity, so the menu is also held back in the
+        // frame (and the one after) in which a window was closed. The ranking board (F6) and the
+        // bracket are plain vanilla text windows that don't capture input: they count only here.
+        public static bool HoldsBackPauseMenu =>
+            TextOpen || AnyOpen || UnityEngine.Time.frameCount - _closedFrame <= 1;
+
+        private static bool _textShown;
+
+        public static void NoteTextShown() => _textShown = true;
+
+        // The TextViewer closes itself, so ask it instead of tracking a close.
+        private static bool TextOpen
+        {
+            get
+            {
+                if (_textShown && (TextViewer.instance == null || !TextViewer.instance.IsVisible()))
+                    _textShown = false;
+                return _textShown;
+            }
+        }
     }
 }

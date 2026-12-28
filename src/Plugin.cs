@@ -24,7 +24,7 @@ namespace LostScrollsII
     {
         public const string PluginGuid = "com.lostscrollsii";
         public const string PluginName = "Lost Scrolls II";
-        public const string PluginVersion = "0.13.0";
+        public const string PluginVersion = "0.13.1";
 
         public static Plugin Instance { get; private set; }
         public static ManualLogSource Log { get; private set; }
@@ -757,6 +757,8 @@ namespace LostScrollsII
             // would trigger stance/rename/feed actions mid-edit.
             if (TextInput.IsVisible() || (Chat.instance != null && Chat.instance.HasFocus())) return;
             if (Console.IsVisible()) return;
+            // The pause menu is up: our windows would open on top of it.
+            if (Menu.IsVisible()) return;
             // Suppress our keys while the player is typing in the companion inventory
             // panel's name field (its GuiInputField isn't TextInput, so the checks
             // above don't cover it).

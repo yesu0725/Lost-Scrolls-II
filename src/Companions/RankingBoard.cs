@@ -29,6 +29,7 @@ namespace LostScrollsII.Companions
                 return;
             }
             TextViewer.instance.ShowText(TextViewer.Style.Rune, "Dvergr Rankings", Build(), autoHide: false);
+            ModalPanels.NoteTextShown();
         }
 
         private static string Build()

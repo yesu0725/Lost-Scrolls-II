@@ -99,6 +99,7 @@ namespace LostScrollsII.Companions
         private void Close()
         {
             IsOpen = false;
+            ModalPanels.NoteClosed();
             if (_root != null) _root.SetActive(false);
         }
 

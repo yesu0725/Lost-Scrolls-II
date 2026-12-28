@@ -7,6 +7,15 @@ marked passed** — assume "unverified in a live session" otherwise.
 
 ---
 
+## 0.13.1 — one Escape, one window
+
+- `ModalPanels.HoldsBackPauseMenu` (prefix on `Menu.Show`): Escape on the F6 board, the bracket,
+  F7 or F8 no longer opens the pause menu too.
+- `Plugin.Update` ignores all hotkeys while `Menu.IsVisible()`.
+- Wanted Board teaser: bounty guide files instead of the discontinued Quest pack.
+
+---
+
 ## 0.13.0 — claim box  ⏳ in-game test pending
 
 Returned totems, Coin refunds, purses and prizes sent to an owner who was offline, or who

@@ -45,7 +45,7 @@ Folder: `Thunderstore files/Lost Scrolls II/`
 
 | File | Purpose |
 |---|---|
-| `manifest.json` | name `Lost_Scrolls_II`, version `0.13.0` |
+| `manifest.json` | name `Lost_Scrolls_II`, version `0.13.1` |
 | `icon.png` | 256×256 RGBA PNG (author-supplied) |
 | `README.md` | Thunderstore listing copy |
 | `CHANGELOG.md` | per-release notes |
@@ -94,7 +94,13 @@ the base package stays gameplay-only exactly as it always was.
 - The story content is no longer versioned alongside a package. `guidance/` is the
   distribution point now; keep it in step with the ServerGuide `examples/` source of truth.
 
-## 0.13.0 — built, in-game test pending  *(do not upload yet)*
+## 0.13.1
+
+`Thunderstore files/Lost_Scrolls_II_0.13.1.zip`. 0.13.0 plus the window fixes; see
+[Changelog.md](Changelog.md). Compatible with 0.13.0 on either side.
+
+## 0.13.0 — superseded by 0.13.1
+
 
 `Thunderstore files/Lost_Scrolls_II_0.13.0.zip`. The claim box, plus everything in 0.12.2
 (never uploaded, superseded by this). Checks: [Testing.md](Testing.md) §34. The server and

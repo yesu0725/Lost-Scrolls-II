@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.13.1
+
+Works with 0.13.0; each player needs this update to get the fixes.
+
+- **Escape closes the ranking board (F6), tournament panel (F7) and Wanted Board (F8) only.** It no longer opens the pause menu as well.
+- These windows, and the other keys of this mod, no longer respond while the pause menu is open.
+- The Wanted Board no longer mentions the discontinued Quest pack.
+
 ## 0.13.0
 
 **Update the server and every player together.** Includes the
